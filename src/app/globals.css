@@ -1,0 +1,158 @@
+@import "tailwindcss";
+
+/*
+  Улаан + шар, кино театрын харанхуй дэвсгэр дээр.
+  night  #110A0B — дэвсгэр (дулаан хар)
+  dusk   #1E1213 — гадаргуу
+  ridge  #3A2326 — хүрээ, хуваагч
+  felt   #FFF3E6 — үндсэн бичвэр
+  flame  #E4262F — гол үйлдэл (Үзэх, Нэвтрэх)
+  gold   #FFC83D — онцлох (үнэгүй, үнэ, идэвхтэй цэс)
+*/
+@theme {
+  --color-night: #110a0b;
+  --color-dusk: #1e1213;
+  --color-ridge: #3a2326;
+  --color-felt: #fff3e6;
+  --color-mist: #b8a6a1;
+  --color-flame: #e4262f;
+  --color-flame-hot: #ff3a3f;
+  --color-gold: #ffc83d;
+  --color-ember: #ff7a59;
+
+  --font-display: "Unbounded", system-ui, sans-serif;
+  --font-sans: "Golos Text", system-ui, sans-serif;
+}
+
+html {
+  color-scheme: dark;
+}
+
+body {
+  background: var(--color-night);
+  color: var(--color-felt);
+  font-family: var(--font-sans);
+  font-size: 1rem;
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-gold);
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+
+::selection {
+  background: var(--color-gold);
+  color: var(--color-night);
+}
+
+/* Нүүр хуудасны нэг удаагийн нээлтийн хөдөлгөөн */
+@keyframes reel-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.reel-in > * {
+  animation: reel-in 0.6s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+.reel-in > *:nth-child(2) { animation-delay: 0.06s; }
+.reel-in > *:nth-child(3) { animation-delay: 0.12s; }
+.reel-in > *:nth-child(4) { animation-delay: 0.18s; }
+.reel-in > *:nth-child(5) { animation-delay: 0.24s; }
+
+@media (prefers-reduced-motion: reduce) {
+  .reel-in > * {
+    animation: none;
+  }
+}
+
+.no-scrollbar {
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* Формын нийтлэг талбар */
+.field {
+  width: 100%;
+  min-height: 44px;
+  border-radius: 10px;
+  border: 1px solid var(--color-ridge);
+  background: var(--color-dusk);
+  color: var(--color-felt);
+  padding: 0.6rem 0.8rem;
+}
+.field::placeholder {
+  color: var(--color-mist);
+  opacity: 0.7;
+}
+.field:focus {
+  border-color: var(--color-gold);
+  outline: none;
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 46px;
+  padding: 0 1.25rem;
+  border-radius: 999px;
+  font-weight: 600;
+  transition: background-color 0.15s, transform 0.1s;
+}
+.btn:active {
+  transform: scale(0.98);
+}
+.btn-primary {
+  background: var(--color-flame);
+  color: #fff;
+}
+.btn-primary:hover {
+  background: var(--color-flame-hot);
+}
+.btn-ghost {
+  border: 1px solid color-mix(in srgb, var(--color-felt) 25%, transparent);
+  color: var(--color-felt);
+}
+.btn-ghost:hover {
+  background: color-mix(in srgb, var(--color-felt) 10%, transparent);
+}
+
+/* Дугуй дүрс товч (Дэлгэрэнгүй, хайх) */
+.btn-round {
+  display: inline-grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border-radius: 999px;
+  border: 1.5px solid color-mix(in srgb, var(--color-felt) 70%, transparent);
+  color: var(--color-felt);
+  transition: background-color 0.15s, border-color 0.15s;
+}
+.btn-round:hover {
+  background: color-mix(in srgb, var(--color-felt) 12%, transparent);
+  border-color: var(--color-felt);
+}
+
+/* Hero-ийн хиймэл дэвсгэр: зураггүй үед кино гэрлийн туяа */
+.backdrop-glow {
+  background:
+    radial-gradient(65% 85% at 80% 35%, rgb(228 38 47 / 0.85), transparent 70%),
+    radial-gradient(45% 55% at 95% 80%, rgb(255 200 61 / 0.55), transparent 70%),
+    radial-gradient(30% 40% at 55% 10%, rgb(255 200 61 / 0.18), transparent 70%),
+    var(--color-night);
+}
+.backdrop-type {
+  -webkit-text-stroke: 1.5px rgb(255 243 230 / 0.16);
+  color: transparent;
+}

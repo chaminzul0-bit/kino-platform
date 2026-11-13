@@ -1,0 +1,113 @@
+import Link from 'next/link'
+import { notFound } from 'next/navigation'
+import Backdrop from '@/components/Backdrop'
+import Poster from '@/components/Poster'
+import { createClient } from '@/lib/supabase/server'
+import { formatDuration, type Episode, type Film } from '@/lib/types'
+
+async function getFilm(slug: string) {
+  const supabase = await createClient()
+  const { data } = await supabase
+    .from('films')
+    .select('*, episodes(id, number, title, is_free, duration_seconds)')
+    .eq('slug', slug)
+    .single()
+  return data as (Film & { episodes: Episode[] }) | null
+}
+
+export async function generateMetadata({ params }: PageProps<'/film/[slug]'>) {
+  const { slug } = await params
+  const film = await getFilm(slug)
+  return {
+    title: film?.title,
+    description: film?.description,
+    openGraph: { images: film?.poster_url ? [film.poster_url] : [] },
+  }
+}
+
+export default async function FilmPage({ params }: PageProps<'/film/[slug]'>) {
+  const { slug } = await params
+  const film = await getFilm(slug)
+  if (!film) notFound()
+
+  const episodes = [...film.episodes].sort((a, b) => a.number - b.number)
+
+  return (
+    <main className="-mt-16 sm:-mt-20">
+      <section className="relative flex min-h-[62svh] items-end">
+        <Backdrop title={film.title} backdrop={film.backdrop_url} poster={film.poster_url} />
+        <div className="relative mx-auto grid w-full max-w-7xl items-end gap-6 px-4 pb-10 pt-28 sm:grid-cols-[12rem_1fr] sm:gap-10 sm:px-10">
+          <div className="hidden sm:block">
+            <Poster title={film.title} src={film.poster_url} size="lg" className="shadow-2xl shadow-black/60" />
+          </div>
+          <div>
+            <h1 className="max-w-3xl font-display text-4xl font-black uppercase leading-[0.95] sm:text-6xl">{film.title}</h1>
+            <p className="mt-4 flex flex-wrap gap-x-4 gap-y-1 text-sm">
+              <span className="font-semibold text-gold">Монгол дубляж</span>
+              {film.original_title && <span className="text-felt/75">{film.original_title}</span>}
+              {film.genre && <span className="text-felt/75">{film.genre}</span>}
+              <span className="text-felt/75">{episodes.length} анги</span>
+            </p>
+            {film.description && <p className="mt-4 max-w-prose text-felt/85">{film.description}</p>}
+            {episodes[0] && (
+              <Link href={`/watch/${episodes[0].id}`} className="btn btn-primary mt-6 uppercase tracking-wide">
+                Эхний ангиас үзэх
+              </Link>
+            )}
+          </div>
+        </div>
+      </section>
+
+      <div className="mx-auto max-w-7xl px-4 sm:px-10 [&>section]:max-w-3xl sm:[&>section]:ml-[calc(12rem+2.5rem)]">
+      <section className="mt-12">
+        <h2 className="mb-3 font-display text-xl font-bold">Ангиуд</h2>
+        <ol className="divide-y divide-ridge/60 overflow-hidden rounded-2xl border border-ridge/60">
+          {episodes.map((ep) => (
+            <li key={ep.id}>
+              <Link
+                href={`/watch/${ep.id}`}
+                className="flex items-center gap-4 bg-dusk/40 px-4 py-4 transition-colors hover:bg-dusk"
+              >
+                <span className="w-8 font-display text-lg font-bold text-flame">{ep.number}</span>
+                <span className="flex-1">
+                  <span className="block font-semibold">{ep.title || `${ep.number}-р анги`}</span>
+                  {ep.duration_seconds && (
+                    <span className="text-xs text-mist">{formatDuration(ep.duration_seconds)}</span>
+                  )}
+                </span>
+                <span
+                  className={`rounded-full px-3 py-1 text-xs font-semibold ${
+                    ep.is_free ? 'bg-gold/15 text-gold' : 'bg-flame/20 text-[#FF8A8E]'
+                  }`}
+                >
+                  {ep.is_free ? 'Үнэгүй' : 'Захиалгатай'}
+                </span>
+              </Link>
+            </li>
+          ))}
+          {episodes.length === 0 && <li className="p-4 text-mist">Анги одоогоор нэмэгдээгүй байна.</li>}
+        </ol>
+      </section>
+
+      {/* CC BY лицензийн шаардлагаар кредитийг заавал харуулна */}
+      <section className="mt-10 rounded-2xl border border-ridge/60 p-5 text-sm text-mist">
+        <h2 className="mb-2 font-semibold text-felt">Кредит ба лиценз</h2>
+        {film.attribution && <p>{film.attribution}</p>}
+        {film.license_type && (
+          <p className="mt-1">
+            Лиценз:{' '}
+            {film.license_url ? (
+              <a href={film.license_url} className="text-gold underline underline-offset-2" target="_blank" rel="noreferrer">
+                {film.license_type}
+              </a>
+            ) : (
+              film.license_type
+            )}
+            . Монгол дуу оруулга, хадмалыг Үзмэр нэмсэн.
+          </p>
+        )}
+      </section>
+      </div>
+    </main>
+  )
+}
