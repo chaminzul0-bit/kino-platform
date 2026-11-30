@@ -3,12 +3,12 @@
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { createClient } from '@/lib/supabase/client'
 import { PLANS, formatMNT, type PlanKey } from '@/lib/plans'
 
 type Invoice = {
   paymentId: string
-  qrImage: string
+  qrImage: string | null // "data:image/png;base64,..." эсвэл null
+  shortUrl: string | null
   urls: { name: string; logo: string; link: string }[]
 }
 
@@ -36,18 +36,39 @@ export default function PricingPage() {
     setInvoice(json)
   }
 
-  // 3 секунд тутамд төлөв шалгах
+  // 4 секунд тутамд сервероор дамжуулж Botxon-оос төлөв шалгах (webhook алдагдсан ч ажиллана)
   useEffect(() => {
     if (!invoice) return
-    const supabase = createClient()
+    let stopped = false
+    const started = Date.now()
     const timer = setInterval(async () => {
-      const { data } = await supabase.from('payments').select('status').eq('id', invoice.paymentId).single()
-      if (data?.status === 'paid') {
+      if (stopped) return
+      if (Date.now() - started > 20 * 60 * 1000) {
+        clearInterval(timer) // 20 минутын дараа зогсооно
+        setError('Төлбөр хүлээх хугацаа дууслаа. Төлсөн бол хуудсаа дахин ачааллана уу.')
+        return
+      }
+      const res = await fetch('/api/qpay/status', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ paymentId: invoice.paymentId }),
+      }).catch(() => null)
+      const json = res?.ok ? await res.json() : null
+      if (json?.status === 'paid') {
+        stopped = true
         setPaid(true)
         clearInterval(timer)
+      } else if (json?.status === 'failed') {
+        stopped = true
+        clearInterval(timer)
+        setInvoice(null)
+        setError('Нэхэмжлэл амжилтгүй боллоо. Дахин оролдоно уу.')
       }
-    }, 3000)
-    return () => clearInterval(timer)
+    }, 4000)
+    return () => {
+      stopped = true
+      clearInterval(timer)
+    }
   }, [invoice])
 
   if (paid)
@@ -66,11 +87,14 @@ export default function PricingPage() {
       <main className="mx-auto max-w-md px-4 py-10 text-center">
         <h1 className="font-display text-2xl font-bold">QPay-ээр төлөх</h1>
         <p className="mt-2 text-mist">Банкны аппаараа QR кодыг уншуулна уу. Утсаараа орсон бол доороос банкаа сонгоно уу.</p>
-        <img
-          src={`data:image/png;base64,${invoice.qrImage}`}
-          alt="QPay QR код"
-          className="mx-auto mt-6 w-64 rounded-2xl bg-white p-3"
-        />
+        {invoice.qrImage ? (
+          <img src={invoice.qrImage} alt="QPay QR код" className="mx-auto mt-6 w-64 rounded-2xl bg-white p-3" />
+        ) : null}
+        {invoice.shortUrl && (
+          <a href={invoice.shortUrl} target="_blank" rel="noopener noreferrer" className="btn btn-ghost mt-4">
+            QPay хуудсаар төлөх
+          </a>
+        )}
         <div className="mt-6 grid grid-cols-4 gap-3">
           {invoice.urls.map((u) => (
             <a key={u.name} href={u.link} className="flex flex-col items-center gap-1 text-[11px] text-mist">

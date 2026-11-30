@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { supabaseAdmin } from '@/lib/supabase/admin'
-import { PLANS, type PlanKey, createInvoice } from '@/lib/qpay'
+import { PLANS, type PlanKey, createInvoice, isGatewayConfigured } from '@/lib/qpay'
 
 export async function POST(req: Request) {
   const supabase = await createClient()
@@ -14,9 +14,9 @@ export async function POST(req: Request) {
   const p = PLANS[plan]
   if (!p) return NextResponse.json({ error: 'Багц буруу' }, { status: 400 })
 
-  if (!process.env.QPAY_USERNAME) {
+  if (!isGatewayConfigured()) {
     return NextResponse.json(
-      { error: 'QPay хараахан тохируулагдаагүй байна. Түр хугацаанд дансаар шилжүүлж, админд мэдэгдэнэ үү.' },
+      { error: 'Төлбөрийн систем хараахан тохируулагдаагүй байна. Түр хугацаанд дансаар шилжүүлж, админд мэдэгдэнэ үү.' },
       { status: 503 }
     )
   }
@@ -30,11 +30,16 @@ export async function POST(req: Request) {
     .single()
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })
 
-  // 2. QPay invoice
+  // 2. Botxon gateway-ээр QPay нэхэмжлэл (qpay_invoice_id баганад Botxon-ий invoice id хадгална)
   try {
     const invoice = await createInvoice(payment.id, p.amount, p.label)
-    await admin.from('payments').update({ qpay_invoice_id: invoice.invoice_id }).eq('id', payment.id)
-    return NextResponse.json({ paymentId: payment.id, qrImage: invoice.qr_image, urls: invoice.urls })
+    await admin.from('payments').update({ qpay_invoice_id: invoice.id }).eq('id', payment.id)
+    return NextResponse.json({
+      paymentId: payment.id,
+      qrImage: invoice.qrImage,
+      shortUrl: invoice.shortUrl,
+      urls: invoice.urls ?? [],
+    })
   } catch (e) {
     await admin.from('payments').update({ status: 'failed' }).eq('id', payment.id)
     return NextResponse.json({ error: (e as Error).message }, { status: 502 })
