@@ -32,6 +32,7 @@ export async function proxy(request: NextRequest) {
   if (!user && (path.startsWith('/profile') || path.startsWith('/admin'))) {
     const url = request.nextUrl.clone()
     url.pathname = '/login'
+    url.search = `?next=${encodeURIComponent(path)}`
     return NextResponse.redirect(url)
   }
   return response

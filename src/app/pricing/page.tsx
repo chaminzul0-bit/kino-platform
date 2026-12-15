@@ -28,11 +28,11 @@ export default function PricingPage() {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ plan }),
-    })
+    }).catch(() => null)
     setLoading(null)
-    if (res.status === 401) return router.push('/login')
-    const json = await res.json()
-    if (!res.ok) return setError(json.error ?? 'Төлбөрийн нэхэмжлэл үүсгэж чадсангүй')
+    if (res?.status === 401) return router.push('/login?next=/pricing')
+    const json = await res?.json().catch(() => null)
+    if (!res?.ok || !json) return setError(json?.error ?? 'Төлбөрийн нэхэмжлэл үүсгэж чадсангүй')
     setInvoice(json)
   }
 
@@ -45,7 +45,7 @@ export default function PricingPage() {
       if (stopped) return
       if (Date.now() - started > 20 * 60 * 1000) {
         clearInterval(timer) // 20 минутын дараа зогсооно
-        setError('Төлбөр хүлээх хугацаа дууслаа. Төлсөн бол хуудсаа дахин ачааллана уу.')
+        setError('Төлбөр хүлээх хугацаа дууслаа. Төлсөн бол Профайл хуудсаа нээхэд захиалга баталгаажна.')
         return
       }
       const res = await fetch('/api/qpay/status', {
@@ -104,7 +104,7 @@ export default function PricingPage() {
           ))}
         </div>
         <p className="mt-6 text-sm text-mist" aria-live="polite">
-          Төлбөр хүлээж байна… Төлөгдмөгц энэ хуудас автоматаар шинэчлэгдэнэ.
+          {error ?? 'Төлбөр хүлээж байна… Төлөгдмөгц энэ хуудас автоматаар шинэчлэгдэнэ.'}
         </p>
       </main>
     )

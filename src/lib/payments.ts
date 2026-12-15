@@ -1,6 +1,6 @@
 import 'server-only'
 import { supabaseAdmin } from './supabase/admin'
-import { PLANS, type PlanKey, getInvoice } from './qpay'
+import { PLANS, type PlanKey, getInvoice, isGatewayConfigured } from './qpay'
 
 export type PaymentState = 'paid' | 'pending' | 'failed' | 'not_found'
 
@@ -30,27 +30,28 @@ export async function confirmPayment(paymentId: string): Promise<PaymentState> {
   if (invoice.status !== 'paid') return 'pending'
   if (Number(invoice.amount) < payment.amount) return 'pending' // дутуу төлбөр
 
-  // Давхар дуудлага ирвэл зөвхөн нэг нь pending → paid болгоно
-  const now = new Date()
-  const { data: claimed } = await admin
-    .from('payments')
-    .update({ status: 'paid', paid_at: invoice.paidAt ?? now.toISOString() })
-    .eq('id', paymentId)
-    .eq('status', 'pending')
-    .select('id')
-  if (!claimed?.length) return 'paid'
-
-  // Захиалга сунгах: хүчинтэй бол дуусах огнооноос, үгүй бол өнөөдрөөс
-  const { data: profile } = await admin
-    .from('profiles')
-    .select('subscribed_until')
-    .eq('id', payment.user_id)
-    .single()
-  const current = profile?.subscribed_until ? new Date(profile.subscribed_until) : now
-  const base = current > now ? current : now
-  const days = PLANS[payment.plan as PlanKey].days
-  const until = new Date(base.getTime() + days * 24 * 60 * 60 * 1000)
-
-  await admin.from('profiles').update({ subscribed_until: until.toISOString() }).eq('id', payment.user_id)
+  // Төлөв + захиалгыг нэг transaction-д шинэчилнэ. Давхар дуудлага дахин сунгахгүй.
+  const { error } = await admin.rpc('settle_payment', {
+    p_payment_id: paymentId,
+    p_days: PLANS[payment.plan as PlanKey].days,
+    p_paid_at: invoice.paidAt,
+  })
+  if (error) throw new Error(error.message)
   return 'paid'
+}
+
+/** Webhook алдагдаж, хуудсаа хаасан хэрэглэгчийн сүүлийн төлбөрүүдийг дахин шалгана. */
+export async function recheckPending(userId: string) {
+  if (!isGatewayConfigured()) return
+  const since = new Date(Date.now() - 3 * 24 * 60 * 60 * 1000).toISOString()
+  const { data } = await supabaseAdmin()
+    .from('payments')
+    .select('id')
+    .eq('user_id', userId)
+    .eq('status', 'pending')
+    .not('qpay_invoice_id', 'is', null)
+    .gte('created_at', since)
+    .order('created_at', { ascending: false })
+    .limit(3)
+  await Promise.allSettled((data ?? []).map((p) => confirmPayment(p.id)))
 }

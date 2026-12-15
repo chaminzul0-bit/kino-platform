@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import { getSession } from '@/lib/supabase/server'
+import { recheckPending } from '@/lib/payments'
 import { PLANS, formatMNT, type PlanKey } from '@/lib/plans'
 
 export const metadata = { title: 'Профайл' }
@@ -8,12 +9,21 @@ export const metadata = { title: 'Профайл' }
 const STATUS: Record<string, string> = { paid: 'Төлөгдсөн', pending: 'Хүлээгдэж буй', failed: 'Амжилтгүй' }
 
 export default async function ProfilePage() {
-  const { supabase, user, profile } = await getSession()
+  const { supabase, user, profile: before } = await getSession()
   if (!user) redirect('/login')
+
+  await recheckPending(user.id).catch(() => {})
+  const { data: fresh } = await supabase
+    .from('profiles')
+    .select('display_name, subscribed_until')
+    .eq('id', user.id)
+    .single()
+  const profile = fresh ?? before
 
   const { data: payments } = await supabase
     .from('payments')
     .select('id, plan, amount, status, created_at')
+    .eq('user_id', user.id)
     .order('created_at', { ascending: false })
     .limit(20)
 

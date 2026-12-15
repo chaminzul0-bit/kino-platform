@@ -1,13 +1,34 @@
 'use client'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
 
 export default function LoginPage() {
   const [email, setEmail] = useState('')
   const [state, setState] = useState<'idle' | 'sending' | 'sent' | 'error'>('idle')
   const [message, setMessage] = useState('')
+  const [notice, setNotice] = useState('')
+
+  useEffect(() => {
+    const params = new URLSearchParams(location.search)
+    const next = params.get('next')
+    if (next?.startsWith('/'))
+      document.cookie = `auth_next=${encodeURIComponent(next)}; path=/; max-age=3600; samesite=lax`
+    if (params.get('error')) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setNotice('Нэвтрэх линк хүчингүй эсвэл хугацаа нь дууссан байна. Линкийг хүсэлт илгээсэн хөтөч дээрээ нээнэ үү, эсвэл шинэ линк аваарай.')
+    }
+  }, [])
 
   const loginWithGoogle = async () => {
+    setNotice('')
+    // Supabase дээр Google идэвхгүй бол алдааны хуудас руу үсрэхээс сэргийлнэ
+    const settings = await fetch(`${process.env.NEXT_PUBLIC_SUPABASE_URL}/auth/v1/settings`, {
+      headers: { apikey: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY! },
+    })
+      .then((r) => r.json())
+      .catch(() => null)
+    if (settings?.external?.google === false)
+      return setNotice('Google нэвтрэлт түр ажиллахгүй байна. Доор имэйлээрээ нэвтэрнэ үү.')
     const supabase = createClient()
     await supabase.auth.signInWithOAuth({
       provider: 'google',
@@ -33,6 +54,10 @@ export default function LoginPage() {
     <main className="mx-auto max-w-sm px-4 py-16">
       <h1 className="font-display text-3xl font-bold">Нэвтрэх</h1>
       <p className="mt-2 text-mist">Нууц үг хэрэггүй. Google эсвэл имэйлээрээ нэвтэрнэ.</p>
+
+      {notice && (
+        <p role="alert" className="mt-6 rounded-xl border border-ember/50 bg-ember/10 p-3 text-sm">{notice}</p>
+      )}
 
       <button onClick={loginWithGoogle} className="btn mt-8 w-full bg-felt text-night hover:bg-white">
         <GoogleIcon /> Google-ээр нэвтрэх

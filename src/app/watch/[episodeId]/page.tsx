@@ -20,7 +20,7 @@ export default async function WatchPage({ params }: PageProps<'/watch/[episodeId
     .select('id, number')
     .eq('film_id', ep.film_id)
     .order('number')
-  const next = siblings?.find((s) => s.number === ep.number + 1)
+  const next = siblings?.find((s) => s.number > ep.number)
 
   let startAt = 0
   const {

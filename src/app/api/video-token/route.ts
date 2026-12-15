@@ -7,27 +7,15 @@ export async function GET(req: Request) {
   if (!episodeId) return NextResponse.json({ error: 'episodeId алга' }, { status: 400 })
 
   const supabase = await createClient()
-  const { data: episode } = await supabase
-    .from('episodes')
-    .select('video_uid, is_free')
-    .eq('id', episodeId)
-    .single()
-  if (!episode) return NextResponse.json({ error: 'not_found' }, { status: 404 })
-
-  if (!episode.is_free) {
-    const {
-      data: { user },
-    } = await supabase.auth.getUser()
-    if (!user) return NextResponse.json({ error: 'login' }, { status: 401 })
-
-    const { data: profile } = await supabase
-      .from('profiles')
-      .select('subscribed_until')
-      .eq('id', user.id)
-      .single()
-    const active =
-      profile?.subscribed_until && new Date(profile.subscribed_until) > new Date()
-    if (!active) return NextResponse.json({ error: 'subscribe' }, { status: 402 })
+  // Эрхийг өгөгдлийн сан шалгана: video_uid зөвхөн access = 'ok' үед ирнэ
+  const { data: episode, error } = await supabase
+    .rpc('get_episode_video', { p_episode_id: episodeId })
+    .maybeSingle<{ access: 'ok' | 'login' | 'subscribe' | 'not_found'; video_uid: string | null }>()
+  if (error) return NextResponse.json({ error: 'video' }, { status: 500 })
+  if (!episode?.video_uid) {
+    const access = episode?.access ?? 'not_found'
+    const status = { login: 401, subscribe: 402, not_found: 404, ok: 404 }[access]
+    return NextResponse.json({ error: access }, { status })
   }
 
   // Туршилтын горим: video_uid нь шууд HLS/MP4 линк байвал (жишээ кинонууд) шууд өгнө.

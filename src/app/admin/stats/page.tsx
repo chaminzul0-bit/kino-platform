@@ -1,10 +1,8 @@
-import { supabaseAdmin } from '@/lib/supabase/admin'
 import { formatMNT } from '@/lib/plans'
 import { requireAdmin } from '../guard'
 
 export default async function StatsPage() {
-  await requireAdmin()
-  const admin = supabaseAdmin()
+  const { supabase: admin } = await requireAdmin()
   const nowIso = new Date().toISOString()
   const monthStart = new Date(new Date().getFullYear(), new Date().getMonth(), 1).toISOString()
 

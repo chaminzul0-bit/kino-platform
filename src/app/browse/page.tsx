@@ -7,11 +7,12 @@ export const metadata = { title: 'Бүх кино' }
 export default async function BrowsePage({ searchParams }: PageProps<'/browse'>) {
   const { genre } = await searchParams
   const supabase = await createClient()
-  const { data } = await supabase
+  const { data, error } = await supabase
     .from('films')
     .select('id, slug, title, poster_url, genre')
     .eq('is_published', true)
     .order('created_at', { ascending: false })
+  if (error) throw new Error(error.message)
   const films = data ?? []
   const genres = [...new Set(films.map((f) => f.genre).filter(Boolean))] as string[]
   const active = typeof genre === 'string' ? genre : null

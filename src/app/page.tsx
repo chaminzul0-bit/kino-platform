@@ -20,11 +20,12 @@ export default async function Home() {
   if (!process.env.NEXT_PUBLIC_SUPABASE_URL) return <SetupNotice />
 
   const supabase = await createClient()
-  const { data } = await supabase
+  const { data, error } = await supabase
     .from('films')
     .select('id, slug, title, original_title, description, poster_url, backdrop_url, genre, episodes(id, number, is_free)')
     .eq('is_published', true)
     .order('created_at', { ascending: false })
+  if (error) throw new Error(error.message)
   const films = (data ?? []) as FilmRow[]
 
   if (films.length === 0) {

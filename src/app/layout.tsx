@@ -4,6 +4,7 @@ import Header from '@/components/Header'
 import './globals.css'
 
 export const metadata: Metadata = {
+  metadataBase: new URL(process.env.SITE_URL ?? 'http://localhost:3000'),
   title: {
     default: 'Үзмэр — Монгол дубляжтай богино кино',
     template: '%s · Үзмэр',
@@ -30,7 +31,7 @@ export default function RootLayout({ children }: LayoutProps<'/'>) {
       <body className="min-h-screen flex flex-col">
         <Header />
         <div className="flex-1 pt-16 sm:pt-20">{children}</div>
-        <footer className="mt-16 border-t border-ridge/60 py-8 text-sm text-mist">
+        <footer className="mt-16 border-t border-ridge/60 pb-24 pt-8 text-sm text-mist md:pb-8">
           <div className="mx-auto flex max-w-7xl flex-wrap gap-x-6 gap-y-2 px-4 sm:px-10">
             <span>© {new Date().getFullYear()} Үзмэр</span>
             <a href="/credits" className="hover:text-felt">Кредит ба лиценз</a>

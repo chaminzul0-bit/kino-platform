@@ -16,7 +16,8 @@ const headers = () => ({
   Authorization: `Bearer ${process.env.BOTXON_GATEWAY_KEY}`,
 })
 
-export const isGatewayConfigured = () => Boolean(process.env.BOTXON_GATEWAY_KEY)
+export const isGatewayConfigured = () => 
+  Boolean(process.env.BOTXON_GATEWAY_KEY && process.env.SUPABASE_SERVICE_ROLE_KEY)
 
 export type GatewayInvoice = {
   id: string

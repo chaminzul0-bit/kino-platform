@@ -31,9 +31,18 @@ export default function Player({ episodeId, startAt = 0, subtitleUrl }: Props) {
         )
         const isHls = src.includes('.m3u8')
         if (!isHls || video.canPlayType('application/vnd.apple.mpegurl')) {
+          video.addEventListener('error', () => !cancelled && setError('video'), { once: true })
           video.src = src // MP4, эсвэл iPhone/Safari-ийн HLS
         } else if (Hls.isSupported()) {
           hls = new Hls()
+          let recovered = false
+          hls.on(Hls.Events.ERROR, (_e, data) => {
+            if (!data.fatal || cancelled) return
+            if (data.type === Hls.ErrorTypes.MEDIA_ERROR && !recovered) {
+              recovered = true
+              hls?.recoverMediaError()
+            } else setError('video')
+          })
           hls.loadSource(src)
           hls.attachMedia(video)
         } else setError('unsupported')
