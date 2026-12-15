@@ -1,6 +1,6 @@
 /* eslint-disable @next/next/no-img-element */
 
-// Hero-ийн дэвсгэр: backdrop_url (16:9 кадр) байвал түүнийг, үгүй бол постерыг бүдгэрүүлж,
+// Hero-ийн дэвсгэр: backdrop_url (16:9 кадр) байвал түүнийг, үгүй бол постерыг (том дэлгэцэд бүдгэрүүлж),
 // аль аль нь үгүй бол улаан-шар гэрлийн туяа дээр киноны нэрийг том хүрээтэй үсгээр бичнэ.
 export default function Backdrop({
   title,
@@ -16,7 +16,7 @@ export default function Backdrop({
       {backdrop ? (
         <img src={backdrop} alt="" className="h-full w-full object-cover object-[70%_center]" />
       ) : poster ? (
-        <img src={poster} alt="" className="h-full w-full scale-110 object-cover opacity-60 blur-2xl" />
+        <img src={poster} alt="" className="h-full w-full object-cover object-top opacity-70 sm:scale-110 sm:opacity-60 sm:blur-2xl" />
       ) : (
         <div className="backdrop-glow h-full w-full">
           <span className="backdrop-type absolute -right-[4vw] top-[8%] max-w-[90vw] text-right font-display text-[22vw] font-extrabold uppercase leading-[0.85] sm:text-[16vw]">

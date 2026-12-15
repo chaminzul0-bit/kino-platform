@@ -16,7 +16,7 @@ export default async function Credits() {
     <main className="mx-auto max-w-3xl px-4 py-12 sm:px-8">
       <h1 className="font-display text-3xl font-bold">Кредит ба лиценз</h1>
       <p className="mt-3 text-mist">
-        Үзмэр дээрх кино бүр зохиогчийн зөвшөөрөл эсвэл нээлттэй лицензтэй. Монгол дуу оруулга, хадмалыг бид нэмсэн.
+        Үзмэр дээрх кино бүр зохиогчийн зөвшөөрөл эсвэл нээлттэй лицензтэй.
       </p>
       <ul className="mt-8 divide-y divide-ridge/60">
         {(films ?? []).map((f) => (

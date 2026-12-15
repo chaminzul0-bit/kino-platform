@@ -22,7 +22,7 @@ export default async function Header() {
           ҮЗМЭР<span className="text-flame">.</span>
         </Link>
 
-        <NavLinks isAdmin={isAdmin} />
+        <NavLinks isAdmin={isAdmin} signedIn={signedIn} />
 
         <div className="ml-auto flex items-center gap-3">
           <Link href="/search" aria-label="Кино хайх" className="grid h-10 w-10 place-items-center rounded-full text-felt hover:bg-felt/10">

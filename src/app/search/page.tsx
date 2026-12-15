@@ -6,16 +6,24 @@ export const metadata = { title: 'Хайх' }
 export default async function SearchPage({ searchParams }: PageProps<'/search'>) {
   const { q } = await searchParams
   const query = typeof q === 'string' ? q.trim() : ''
-  let films: { id: string; slug: string; title: string; poster_url: string | null; genre: string | null }[] = []
+  let films: {
+    id: string
+    slug: string
+    title: string
+    poster_url: string | null
+    genre: string | null
+    episodes: { is_free: boolean }[]
+  }[] = []
   if (query) {
     const supabase = await createClient()
     const safe = query.replace(/[%,()]/g, ' ')
-    const { data } = await supabase
+    const { data, error } = await supabase
       .from('films')
-      .select('id, slug, title, poster_url, genre')
+      .select('id, slug, title, poster_url, genre, episodes(is_free)')
       .eq('is_published', true)
       .or(`title.ilike.%${safe}%,original_title.ilike.%${safe}%,genre.ilike.%${safe}%`)
       .limit(40)
+    if (error) throw new Error(error.message)
     films = data ?? []
   }
 

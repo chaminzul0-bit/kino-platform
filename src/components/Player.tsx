@@ -1,14 +1,23 @@
 'use client'
 import Hls from 'hls.js'
 import Link from 'next/link'
+import { useRouter } from 'next/navigation'
 import { useEffect, useRef, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
 
-type Props = { episodeId: string; startAt?: number; subtitleUrl?: string | null }
+type Props = {
+  episodeId: string
+  startAt?: number
+  subtitleUrl?: string | null
+  film: { slug: string; price: number | null }
+  nextId?: string
+}
 
-export default function Player({ episodeId, startAt = 0, subtitleUrl }: Props) {
+export default function Player({ episodeId, startAt = 0, subtitleUrl, film, nextId }: Props) {
   const ref = useRef<HTMLVideoElement>(null)
+  const router = useRouter()
   const [error, setError] = useState<string | null>(null)
+  const [loading, setLoading] = useState(true)
 
   // 1. Линк аваад тоглуулах
   useEffect(() => {
@@ -82,35 +91,53 @@ export default function Player({ episodeId, startAt = 0, subtitleUrl }: Props) {
     }
   }, [episodeId])
 
-  if (error) return <Gate reason={error} />
+  if (error) return <Gate reason={error} episodeId={episodeId} film={film} />
 
   return (
-    <video
-      ref={ref}
-      controls
-      playsInline
-      crossOrigin="anonymous"
-      className="aspect-video w-full bg-black"
-    >
-      {subtitleUrl && <track kind="subtitles" src={subtitleUrl} srcLang="mn" label="Монгол" default />}
-    </video>
+    <div className="relative aspect-video w-full bg-black">
+      <video
+        ref={ref}
+        controls
+        playsInline
+        crossOrigin="anonymous"
+        className="h-full w-full"
+        onLoadedMetadata={() => setLoading(false)}
+        onWaiting={() => setLoading(true)}
+        onPlaying={() => setLoading(false)}
+        onEnded={() => nextId && router.push(`/watch/${nextId}`)}
+      >
+        {subtitleUrl && <track kind="subtitles" src={subtitleUrl} srcLang="mn" label="Монгол" default />}
+      </video>
+      {loading && (
+        <div role="status" aria-label="Видео ачаалж байна" className="pointer-events-none absolute inset-0 grid place-items-center">
+          <span className="spinner !h-10 !w-10" />
+        </div>
+      )}
+    </div>
   )
 }
 
-function Gate({ reason }: { reason: string }) {
+function Gate({ reason, episodeId, film }: { reason: string; episodeId: string; film: Props['film'] }) {
   const content: Record<string, { title: string; body: string; href?: string; cta?: string }> = {
     login: {
       title: 'Энэ ангийг үзэхийн тулд нэвтэрнэ үү',
-      body: 'Нэвтэрсний дараа захиалгаар бүх ангийг үзэх боломжтой.',
-      href: '/login',
+      body: 'Энэ бол Premium анги. Нэвтэрсний дараа худалдаж авсан эсвэл захиалгатай бол үзнэ.',
+      href: `/login?next=/watch/${episodeId}`,
       cta: 'Нэвтрэх',
     },
-    subscribe: {
-      title: 'Энэ анги захиалгатай хэрэглэгчдэд нээлттэй',
-      body: 'Сарын эсвэл жилийн захиалга аваад бүх ангийг үзээрэй. QPay-ээр төлнө.',
-      href: '/pricing',
-      cta: 'Захиалга авах',
-    },
+    subscribe: film.price
+      ? {
+          title: 'Premium анги',
+          body: 'Энэ киног худалдаж аваад эсвэл захиалгатайгаар үзнэ. QPay-ээр төлнө.',
+          href: `/film/${film.slug}`,
+          cta: 'Худалдаж авах',
+        }
+      : {
+          title: 'Энэ анги захиалгатай хэрэглэгчдэд нээлттэй',
+          body: 'Сарын эсвэл жилийн захиалга аваад бүх ангийг үзээрэй. QPay-ээр төлнө.',
+          href: '/pricing',
+          cta: 'Захиалга авах',
+        },
   }
   const c = content[reason] ?? {
     title: 'Видео ачаалж чадсангүй',
@@ -124,6 +151,11 @@ function Gate({ reason }: { reason: string }) {
         <Link href={c.href} className="btn btn-primary mt-2">
           {c.cta}
         </Link>
+      )}
+      {!c.href && (
+        <button onClick={() => location.reload()} className="btn btn-ghost mt-2">
+          Дахин оролдох
+        </button>
       )}
     </div>
   )

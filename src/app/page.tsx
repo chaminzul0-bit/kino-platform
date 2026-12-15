@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import Backdrop from '@/components/Backdrop'
 import FilmCard from '@/components/FilmCard'
+import Poster from '@/components/Poster'
 import Row from '@/components/Row'
 import { createClient } from '@/lib/supabase/server'
 
@@ -13,6 +14,7 @@ type FilmRow = {
   poster_url: string | null
   backdrop_url: string | null
   genre: string | null
+  is_dubbed: boolean
   episodes: { id: string; number: number; is_free: boolean }[]
 }
 
@@ -22,7 +24,7 @@ export default async function Home() {
   const supabase = await createClient()
   const { data, error } = await supabase
     .from('films')
-    .select('id, slug, title, original_title, description, poster_url, backdrop_url, genre, episodes(id, number, is_free)')
+    .select('id, slug, title, original_title, description, poster_url, backdrop_url, genre, is_dubbed, episodes(id, number, is_free)')
     .eq('is_published', true)
     .order('created_at', { ascending: false })
   if (error) throw new Error(error.message)
@@ -73,12 +75,17 @@ export default async function Home() {
       {/* Онцлох кино */}
       <section className="relative flex min-h-[78svh] items-end sm:min-h-[86svh]">
         <Backdrop title={featured.title} backdrop={featured.backdrop_url} poster={featured.poster_url} />
+        {!featured.backdrop_url && featured.poster_url && (
+          <div className="absolute bottom-44 right-[8%] hidden w-64 rotate-2 lg:block xl:w-72">
+            <Poster title={featured.title} src={featured.poster_url} size="lg" className="shadow-2xl shadow-black/80" />
+          </div>
+        )}
         <div className="reel-in relative mx-auto w-full max-w-7xl px-4 pb-36 pt-28 sm:px-10 sm:pb-44">
           <h1 className="max-w-3xl font-display text-[2.6rem] font-black uppercase leading-[0.95] tracking-tight sm:text-7xl">
             {featured.title}
           </h1>
           <p className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
-            <span className="font-semibold text-gold">Монгол дубляж</span>
+            {featured.is_dubbed && <span className="font-semibold text-gold">Монгол дубляж</span>}
             {featured.original_title && <span className="text-felt/75">{featured.original_title}</span>}
             {featured.genre && <span className="text-felt/75">{featured.genre}</span>}
             <span className="text-felt/75">{featured.episodes.length} анги</span>

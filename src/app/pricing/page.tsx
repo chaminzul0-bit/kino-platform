@@ -1,18 +1,11 @@
 'use client'
-/* eslint-disable @next/next/no-img-element */
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
+import PayInvoice, { requestInvoice, type Invoice } from '@/components/PayInvoice'
 import { PLANS, formatMNT, type PlanKey } from '@/lib/plans'
 
-type Invoice = {
-  paymentId: string
-  qrImage: string | null // "data:image/png;base64,..." эсвэл null
-  shortUrl: string | null
-  urls: { name: string; logo: string; link: string }[]
-}
-
-const PERKS = ['Бүх кино, бүх анги', 'Монгол дуу оруулга, хадмал', 'Утас, компьютер дээр', 'Зогсоосон газраасаа үргэлжлүүлэх']
+const PERKS = ['Бүх кино, бүх анги', 'Утас, компьютер дээр', 'Зогсоосон газраасаа үргэлжлүүлэх']
 
 export default function PricingPage() {
   const router = useRouter()
@@ -24,52 +17,12 @@ export default function PricingPage() {
   const buy = async (plan: PlanKey) => {
     setLoading(plan)
     setError(null)
-    const res = await fetch('/api/qpay/create', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ plan }),
-    }).catch(() => null)
+    const result = await requestInvoice({ plan })
     setLoading(null)
-    if (res?.status === 401) return router.push('/login?next=/pricing')
-    const json = await res?.json().catch(() => null)
-    if (!res?.ok || !json) return setError(json?.error ?? 'Төлбөрийн нэхэмжлэл үүсгэж чадсангүй')
-    setInvoice(json)
+    if (result === 'login') return router.push('/login?next=/pricing')
+    if (result instanceof Error) return setError(result.message)
+    setInvoice(result)
   }
-
-  // 4 секунд тутамд сервероор дамжуулж Botxon-оос төлөв шалгах (webhook алдагдсан ч ажиллана)
-  useEffect(() => {
-    if (!invoice) return
-    let stopped = false
-    const started = Date.now()
-    const timer = setInterval(async () => {
-      if (stopped) return
-      if (Date.now() - started > 20 * 60 * 1000) {
-        clearInterval(timer) // 20 минутын дараа зогсооно
-        setError('Төлбөр хүлээх хугацаа дууслаа. Төлсөн бол Профайл хуудсаа нээхэд захиалга баталгаажна.')
-        return
-      }
-      const res = await fetch('/api/qpay/status', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ paymentId: invoice.paymentId }),
-      }).catch(() => null)
-      const json = res?.ok ? await res.json() : null
-      if (json?.status === 'paid') {
-        stopped = true
-        setPaid(true)
-        clearInterval(timer)
-      } else if (json?.status === 'failed') {
-        stopped = true
-        clearInterval(timer)
-        setInvoice(null)
-        setError('Нэхэмжлэл амжилтгүй боллоо. Дахин оролдоно уу.')
-      }
-    }, 4000)
-    return () => {
-      stopped = true
-      clearInterval(timer)
-    }
-  }, [invoice])
 
   if (paid)
     return (
@@ -84,28 +37,15 @@ export default function PricingPage() {
 
   if (invoice)
     return (
-      <main className="mx-auto max-w-md px-4 py-10 text-center">
-        <h1 className="font-display text-2xl font-bold">QPay-ээр төлөх</h1>
-        <p className="mt-2 text-mist">Банкны аппаараа QR кодыг уншуулна уу. Утсаараа орсон бол доороос банкаа сонгоно уу.</p>
-        {invoice.qrImage ? (
-          <img src={invoice.qrImage} alt="QPay QR код" className="mx-auto mt-6 w-64 rounded-2xl bg-white p-3" />
-        ) : null}
-        {invoice.shortUrl && (
-          <a href={invoice.shortUrl} target="_blank" rel="noopener noreferrer" className="btn btn-ghost mt-4">
-            QPay хуудсаар төлөх
-          </a>
-        )}
-        <div className="mt-6 grid grid-cols-4 gap-3">
-          {invoice.urls.map((u) => (
-            <a key={u.name} href={u.link} className="flex flex-col items-center gap-1 text-[11px] text-mist">
-              <img src={u.logo} alt="" className="h-12 w-12 rounded-xl" />
-              {u.name}
-            </a>
-          ))}
-        </div>
-        <p className="mt-6 text-sm text-mist" aria-live="polite">
-          {error ?? 'Төлбөр хүлээж байна… Төлөгдмөгц энэ хуудас автоматаар шинэчлэгдэнэ.'}
-        </p>
+      <main className="mx-auto max-w-md px-4 py-10">
+        <PayInvoice
+          invoice={invoice}
+          onPaid={() => setPaid(true)}
+          onFailed={() => {
+            setInvoice(null)
+            setError('Нэхэмжлэл амжилтгүй боллоо. Дахин оролдоно уу.')
+          }}
+        />
       </main>
     )
 
@@ -158,7 +98,7 @@ export default function PricingPage() {
           )
         })}
       </div>
-      {error && <p className="mt-4 text-sm text-ember">{error}</p>}
+      {error && <p role="alert" className="mt-4 text-sm text-ember">{error}</p>}
       <p className="mt-6 text-sm text-mist">Захиалга автоматаар сунгагдахгүй. Хугацаа дуусахад дахин төлнө.</p>
     </main>
   )

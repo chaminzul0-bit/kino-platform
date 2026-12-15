@@ -14,7 +14,9 @@ export const FILM_FIELDS = [
   ['attribution', 'Кредит текст', '© Blender Foundation | durian.blender.org', false],
 ] as const
 
-export function FilmFields({ film }: { film?: Partial<Film> }) {
+export type Category = { id: string; name: string }
+
+export function FilmFields({ film, categories }: { film?: Partial<Film>; categories: Category[] }) {
   return (
     <>
       {FILM_FIELDS.map(([name, label, placeholder, required]) =>
@@ -46,6 +48,25 @@ export function FilmFields({ film }: { film?: Partial<Film> }) {
         )
       )}
       <label className="block">
+        <span className="mb-1 block text-sm">Ангилал</span>
+        <select name="category_id" defaultValue={film?.category_id ?? ''} className="field">
+          <option value="">Ангилалгүй</option>
+          {categories.map((c) => (
+            <option key={c.id} value={c.id}>
+              {c.name}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label className="block">
+        <span className="mb-1 block text-sm">Киног ганцаар нь худалдах үнэ (₮). Хоосон бол зөвхөн захиалгаар үзнэ.</span>
+        <input name="price" type="number" min={1} step={1} defaultValue={film?.price ?? ''} className="field" />
+      </label>
+      <label className="flex min-h-11 items-center gap-2 text-sm">
+        <input type="checkbox" name="is_dubbed" defaultChecked={film?.is_dubbed} className="h-5 w-5 accent-[#FFC83D]" />
+        Монгол дубляжтай
+      </label>
+      <label className="block">
         <span className="mb-1 block text-sm">Тайлбар</span>
         <textarea name="description" rows={4} defaultValue={film?.description ?? ''} className="field" />
       </label>
@@ -55,7 +76,11 @@ export function FilmFields({ film }: { film?: Partial<Film> }) {
 
 /** Өгөгдлийн сангийн алдааг ойлгомжтой болгоно */
 export const dbError = (e: { code?: string; message: string }) =>
-  e.code === '23505' ? 'Ийм URL нэр эсвэл дугаар аль хэдийн байна.' : e.message
+  e.code === '23505'
+    ? 'Ийм нэр, URL нэр эсвэл дугаар аль хэдийн байна.'
+    : e.code === '23503'
+      ? 'Энэ киног худалдаж авсан эсвэл захиалсан хэрэглэгч байгаа тул устгах боломжгүй. Нийтлэлээс буулгаж болно.'
+      : e.message
 
 export function filmFromForm(formData: FormData) {
   const get = (k: string) => (formData.get(k) as string | null)?.trim() || null
@@ -71,5 +96,8 @@ export function filmFromForm(formData: FormData) {
     license_url: get('license_url'),
     license_proof_url: get('license_proof_url'),
     attribution: get('attribution'),
+    category_id: get('category_id'),
+    price: Number(get('price')) || null,
+    is_dubbed: formData.get('is_dubbed') === 'on',
   }
 }

@@ -1,18 +1,20 @@
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import Backdrop from '@/components/Backdrop'
+import BuyFilm from '@/components/BuyFilm'
+import FavoriteButton from '@/components/FavoriteButton'
 import Poster from '@/components/Poster'
-import { createClient } from '@/lib/supabase/server'
+import { createClient, getSession } from '@/lib/supabase/server'
 import { formatDuration, type Episode, type Film } from '@/lib/types'
 
 async function getFilm(slug: string) {
   const supabase = await createClient()
   const { data } = await supabase
     .from('films')
-    .select('*, episodes(id, number, title, is_free, duration_seconds)')
+    .select('*, categories(slug, name), episodes(id, number, title, is_free, duration_seconds)')
     .eq('slug', slug)
     .single()
-  return data as (Film & { episodes: Episode[] }) | null
+  return data as (Film & { episodes: Episode[]; categories: { slug: string; name: string } | null }) | null
 }
 
 export async function generateMetadata({ params }: PageProps<'/film/[slug]'>) {
@@ -32,6 +34,21 @@ export default async function FilmPage({ params }: PageProps<'/film/[slug]'>) {
 
   const episodes = [...film.episodes].sort((a, b) => a.number - b.number)
 
+  const { supabase, user, profile } = await getSession()
+  let owned = false
+  let favorite = false
+  if (user) {
+    const [access, fav] = await Promise.all([
+      supabase.from('user_movie_access').select('film_id').eq('user_id', user.id).eq('film_id', film.id).maybeSingle(),
+      supabase.from('favorites').select('film_id').eq('user_id', user.id).eq('film_id', film.id).maybeSingle(),
+    ])
+    owned = !!access.data
+    favorite = !!fav.data
+  }
+  const subscribed = !!profile?.subscribed_until && new Date(profile.subscribed_until) > new Date()
+  const premium = episodes.some((e) => !e.is_free)
+  const locked = premium && !owned && !subscribed && profile?.role !== 'admin'
+
   return (
     <main className="-mt-16 sm:-mt-20">
       <section className="relative flex min-h-[62svh] items-end">
@@ -43,17 +60,32 @@ export default async function FilmPage({ params }: PageProps<'/film/[slug]'>) {
           <div>
             <h1 className="max-w-3xl font-display text-4xl font-black uppercase leading-[0.95] sm:text-6xl">{film.title}</h1>
             <p className="mt-4 flex flex-wrap gap-x-4 gap-y-1 text-sm">
-              <span className="font-semibold text-gold">Монгол дубляж</span>
+              {film.is_dubbed && <span className="font-semibold text-gold">Монгол дубляж</span>}
+              {premium && <span className="font-semibold text-gold">{owned ? 'Худалдаж авсан' : 'Premium'}</span>}
+              {film.categories && (
+                <Link href={`/browse?category=${film.categories.slug}`} className="text-felt/75 hover:text-felt">
+                  {film.categories.name}
+                </Link>
+              )}
               {film.original_title && <span className="text-felt/75">{film.original_title}</span>}
               {film.genre && <span className="text-felt/75">{film.genre}</span>}
               <span className="text-felt/75">{episodes.length} анги</span>
             </p>
             {film.description && <p className="mt-4 max-w-prose text-felt/85">{film.description}</p>}
-            {episodes[0] && (
-              <Link href={`/watch/${episodes[0].id}`} className="btn btn-primary mt-6 uppercase tracking-wide">
-                Эхний ангиас үзэх
-              </Link>
-            )}
+            <div className="mt-6 flex flex-wrap items-center gap-3">
+              {episodes[0] && (!locked || episodes[0].is_free) && (
+                <Link href={`/watch/${episodes[0].id}`} className="btn btn-primary uppercase tracking-wide">
+                  {locked ? 'Үнэгүй ангийг үзэх' : 'Үзэх'}
+                </Link>
+              )}
+              {locked && film.price && <BuyFilm filmId={film.id} slug={film.slug} price={film.price} />}
+              {locked && (
+                <Link href="/pricing" className="btn btn-ghost">
+                  Захиалгаар үзэх
+                </Link>
+              )}
+              <FavoriteButton filmId={film.id} slug={film.slug} initial={favorite} signedIn={!!user} />
+            </div>
           </div>
         </div>
       </section>
@@ -80,7 +112,7 @@ export default async function FilmPage({ params }: PageProps<'/film/[slug]'>) {
                     ep.is_free ? 'bg-gold/15 text-gold' : 'bg-flame/20 text-[#FF8A8E]'
                   }`}
                 >
-                  {ep.is_free ? 'Үнэгүй' : 'Захиалгатай'}
+                  {ep.is_free ? 'Үнэгүй' : locked ? 'Premium' : 'Нээлттэй'}
                 </span>
               </Link>
             </li>
@@ -103,7 +135,7 @@ export default async function FilmPage({ params }: PageProps<'/film/[slug]'>) {
             ) : (
               film.license_type
             )}
-            . Монгол дуу оруулга, хадмалыг Үзмэр нэмсэн.
+            .{film.is_dubbed && ' Монгол дуу оруулгыг Үзмэр нэмсэн.'}
           </p>
         )}
       </section>

@@ -29,7 +29,7 @@ export async function proxy(request: NextRequest) {
     data: { user },
   } = await supabase.auth.getUser()
   const path = request.nextUrl.pathname
-  if (!user && ['/profile', '/admin', '/reset-password'].some((p) => path.startsWith(p))) {
+  if (!user && ['/profile', '/admin', '/reset-password', '/library'].some((p) => path.startsWith(p))) {
     const url = request.nextUrl.clone()
     url.pathname = '/login'
     url.search = `?next=${encodeURIComponent(path)}`

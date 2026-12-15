@@ -1,5 +1,8 @@
 import { NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
+import { supabaseAdmin } from '@/lib/supabase/admin'
+
+const SIGNED_SECONDS = 3 * 60 * 60
 
 // Анги үнэгүй юу? → нэвтэрсэн үү? → захиалга хүчинтэй юу? → тэгвэл л линк өгнө.
 export async function GET(req: Request) {
@@ -16,6 +19,18 @@ export async function GET(req: Request) {
     const access = episode?.access ?? 'not_found'
     const status = { login: 401, subscribe: 402, not_found: 404, ok: 404 }[access]
     return NextResponse.json({ error: access }, { status })
+  }
+
+  // Private bucket: 3 цагийн хугацаатай signed URL. Нийтийн URL гэж байхгүй.
+  if (episode.video_uid.startsWith('storage:')) {
+    if (!process.env.SUPABASE_SERVICE_ROLE_KEY) {
+      return NextResponse.json({ error: 'video_not_configured' }, { status: 500 })
+    }
+    const { data } = await supabaseAdmin()
+      .storage.from('videos')
+      .createSignedUrl(episode.video_uid.slice('storage:'.length), SIGNED_SECONDS)
+    if (!data) return NextResponse.json({ error: 'video' }, { status: 500 })
+    return NextResponse.json({ src: data.signedUrl }, { headers: { 'Cache-Control': 'private, no-store' } })
   }
 
   // Туршилтын горим: video_uid нь шууд HLS/MP4 линк байвал (жишээ кинонууд) шууд өгнө.

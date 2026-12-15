@@ -1,6 +1,7 @@
 import { redirect } from 'next/navigation'
 import { revalidatePath } from 'next/cache'
 import { createClient } from '@/lib/supabase/server'
+import { requireAdmin } from '../../guard'
 import { FilmFields, dbError, filmFromForm } from '../../fields'
 
 async function createFilm(formData: FormData) {
@@ -18,6 +19,8 @@ async function createFilm(formData: FormData) {
 
 export default async function NewFilmPage({ searchParams }: PageProps<'/admin/films/new'>) {
   const { error } = await searchParams
+  const { supabase } = await requireAdmin()
+  const { data: categories } = await supabase.from('categories').select('id, name').order('sort')
   return (
     <form action={createFilm} className="max-w-xl space-y-4">
       <h1 className="font-display text-2xl font-bold">Кино нэмэх</h1>
@@ -27,7 +30,7 @@ export default async function NewFilmPage({ searchParams }: PageProps<'/admin/fi
       {typeof error === 'string' && (
         <p role="alert" className="rounded-xl border border-ember/50 bg-ember/10 p-3 text-sm">{error}</p>
       )}
-      <FilmFields />
+      <FilmFields categories={categories ?? []} />
       <button className="btn btn-primary">Кино хадгалах</button>
     </form>
   )

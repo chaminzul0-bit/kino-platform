@@ -9,11 +9,11 @@ export default async function WatchPage({ params }: PageProps<'/watch/[episodeId
 
   const { data: ep } = await supabase
     .from('episodes')
-    .select('id, number, title, subtitle_url, film_id, films(slug, title)')
+    .select('id, number, title, subtitle_url, film_id, films(slug, title, price)')
     .eq('id', episodeId)
     .single()
   if (!ep) notFound()
-  const film = ep.films as unknown as { slug: string; title: string }
+  const film = ep.films as unknown as { slug: string; title: string; price: number | null }
 
   const { data: siblings } = await supabase
     .from('episodes')
@@ -40,7 +40,7 @@ export default async function WatchPage({ params }: PageProps<'/watch/[episodeId
     <main>
       <div className="mx-auto max-w-6xl sm:px-8 sm:pt-6">
         <div className="overflow-hidden sm:rounded-2xl">
-          <Player episodeId={ep.id} startAt={startAt} subtitleUrl={ep.subtitle_url} />
+          <Player episodeId={ep.id} startAt={startAt} subtitleUrl={ep.subtitle_url} film={film} nextId={next?.id} />
         </div>
       </div>
       <div className="mx-auto flex max-w-6xl flex-wrap items-start justify-between gap-4 px-4 py-5 sm:px-8">

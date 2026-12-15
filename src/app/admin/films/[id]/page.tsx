@@ -36,6 +36,11 @@ async function saveEpisode(formData: FormData) {
   const id = formData.get('film_id') as string
   const episodeId = formData.get('episode_id') as string | null
   const values = episodeFromForm(formData)
+  // Premium ангийг нийтийн линкээр оруулбал хэн ч тараах боломжтой болно
+  if (!values.is_free && /^https?:/i.test(values.video_uid ?? ''))
+    redirect(
+      `/admin/films/${id}?error=${encodeURIComponent('Premium ангийн видеог файлаар байршуулна уу (эсвэл Cloudflare ID). Нийтийн линк зөвхөн үнэгүй ангид болно.')}`
+    )
   const { error } = episodeId
     ? await supabase.from('episodes').update(values).eq('id', episodeId)
     : await supabase.from('episodes').insert({ film_id: id, ...values })
@@ -95,6 +100,7 @@ export default async function EditFilmPage({ params, searchParams }: PageProps<'
   const supabase = await createClient()
   const { data } = await supabase.from('films').select('*, episodes(id, film_id, number, title, duration_seconds, subtitle_url, is_free)').eq('id', id).single()
   if (!data) notFound()
+  const { data: categories } = await supabase.from('categories').select('id, name').order('sort')
   const { data: videos } = await supabase.rpc('admin_episode_videos', { p_film_id: id })
   const uid = new Map(((videos ?? []) as { id: string; video_uid: string }[]).map((v) => [v.id, v.video_uid]))
   const film = data as unknown as Film & { episodes: Episode[] }
@@ -179,7 +185,7 @@ export default async function EditFilmPage({ params, searchParams }: PageProps<'
       <form action={updateFilm} className="max-w-xl space-y-4">
         <h2 className="font-display text-lg font-bold">Киноны мэдээлэл</h2>
         <input type="hidden" name="film_id" value={film.id} />
-        <FilmFields film={film} />
+        <FilmFields film={film} categories={categories ?? []} />
         <button className="btn btn-primary">Өөрчлөлт хадгалах</button>
       </form>
 
@@ -213,10 +219,15 @@ function EpisodeFields({ ep, number }: { ep?: Episode; number: number }) {
         <span className="mb-1 block text-sm">Ангийн нэр</span>
         <input name="title" defaultValue={ep?.title ?? ''} className="field" />
       </label>
-      <label className="block sm:col-span-2">
-        <span className="mb-1 block text-sm">Cloudflare Video ID (эсвэл туршилтын .m3u8/.mp4 линк)</span>
-        <input name="video_uid" defaultValue={ep?.video_uid} required className="field" />
-      </label>
+      <div className="sm:col-span-2">
+        <UploadField
+          name="video_uid"
+          label="Видео: файл сонгох, эсвэл Cloudflare Video ID / үнэгүй ангид .m3u8, .mp4 линк"
+          bucket="videos"
+          required
+          defaultValue={ep?.video_uid}
+        />
+      </div>
       <UploadField name="subtitle_url" label="Хадмалын (.vtt) линк" bucket="subtitles" defaultValue={ep?.subtitle_url ?? ''} />
       <label className="block">
         <span className="mb-1 block text-sm">Үргэлжлэх хугацаа (минут)</span>

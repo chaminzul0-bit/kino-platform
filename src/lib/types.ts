@@ -11,6 +11,9 @@ export type Film = {
   license_url: string | null
   license_proof_url: string | null
   attribution: string | null
+  category_id: string | null
+  price: number | null
+  is_dubbed: boolean
   is_published: boolean
   created_at: string
 }

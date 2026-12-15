@@ -2,12 +2,13 @@
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 
-export default function NavLinks({ isAdmin }: { isAdmin: boolean }) {
+export default function NavLinks({ isAdmin, signedIn }: { isAdmin: boolean; signedIn: boolean }) {
   const path = usePathname()
   const links = [
     { href: '/', label: 'Нүүр', active: path === '/' },
     { href: '/browse', label: 'Бүх кино', active: path.startsWith('/browse') || path.startsWith('/film') },
     { href: '/pricing', label: 'Захиалга', active: path.startsWith('/pricing') },
+    ...(signedIn ? [{ href: '/library', label: 'Миний сан', active: path.startsWith('/library') }] : []),
     ...(isAdmin ? [{ href: '/admin', label: 'Админ', active: path.startsWith('/admin') }] : []),
   ]
   return (
@@ -28,7 +29,7 @@ export default function NavLinks({ isAdmin }: { isAdmin: boolean }) {
     {/* Утсан дээр доод цэс */}
     <nav
       aria-label="Үндсэн цэс"
-      className="fixed inset-x-0 bottom-0 z-40 flex border-t border-ridge/60 bg-night/95 pb-[env(safe-area-inset-bottom)] text-xs font-medium md:hidden"
+      className="fixed inset-x-0 bottom-0 z-40 flex border-t border-ridge/60 bg-night/95 pb-[env(safe-area-inset-bottom)] text-center text-xs font-medium md:hidden"
     >
       {links.map((l) => (
         <Link

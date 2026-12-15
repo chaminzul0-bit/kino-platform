@@ -25,7 +25,7 @@ export default async function ProfilePage({ searchParams }: PageProps<'/profile'
 
   const { data: payments } = await supabase
     .from('payments')
-    .select('id, plan, amount, status, created_at')
+    .select('id, plan, amount, status, created_at, orders(films(title))')
     .eq('user_id', user.id)
     .order('created_at', { ascending: false })
     .limit(20)
@@ -61,7 +61,9 @@ export default async function ProfilePage({ searchParams }: PageProps<'/profile'
             {payments.map((p) => (
               <li key={p.id} className="flex items-center justify-between gap-4 px-4 py-3 text-sm">
                 <span>
-                  <span className="block font-medium">{PLANS[p.plan as PlanKey]?.label ?? p.plan}</span>
+                  <span className="block font-medium">{PLANS[p.plan as PlanKey]?.label ??
+                      (p.orders as unknown as { films: { title: string } | null } | null)?.films?.title ??
+                      'Кино'}</span>
                   <span className="text-mist">{fmt(p.created_at)}</span>
                 </span>
                 <span className="text-right">
