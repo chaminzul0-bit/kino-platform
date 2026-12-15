@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server'
 import { createServerClient } from '@supabase/ssr'
 
-// Хуудас бүрийн өмнө нэвтрэлтийг сэргээж, /profile, /admin-ийг хамгаална.
+// Хуудас бүрийн өмнө нэвтрэлтийг сэргээж, /profile, /admin, /reset-password-ийг хамгаална.
 export async function proxy(request: NextRequest) {
   let response = NextResponse.next({ request })
   if (!process.env.NEXT_PUBLIC_SUPABASE_URL) return response
@@ -29,11 +29,14 @@ export async function proxy(request: NextRequest) {
     data: { user },
   } = await supabase.auth.getUser()
   const path = request.nextUrl.pathname
-  if (!user && (path.startsWith('/profile') || path.startsWith('/admin'))) {
+  if (!user && ['/profile', '/admin', '/reset-password'].some((p) => path.startsWith(p))) {
     const url = request.nextUrl.clone()
     url.pathname = '/login'
     url.search = `?next=${encodeURIComponent(path)}`
-    return NextResponse.redirect(url)
+    const redirect = NextResponse.redirect(url)
+    // Шинэчлэгдсэн session cookie-г алдахгүй
+    response.cookies.getAll().forEach((c) => redirect.cookies.set(c))
+    return redirect
   }
   return response
 }

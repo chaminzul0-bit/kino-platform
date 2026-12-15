@@ -1,5 +1,7 @@
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
+import Accounts from './Accounts'
+import { authMessage } from '@/lib/auth'
 import { getSession } from '@/lib/supabase/server'
 import { recheckPending } from '@/lib/payments'
 import { PLANS, formatMNT, type PlanKey } from '@/lib/plans'
@@ -8,7 +10,8 @@ export const metadata = { title: 'Профайл' }
 
 const STATUS: Record<string, string> = { paid: 'Төлөгдсөн', pending: 'Хүлээгдэж буй', failed: 'Амжилтгүй' }
 
-export default async function ProfilePage() {
+export default async function ProfilePage({ searchParams }: PageProps<'/profile'>) {
+  const { error } = await searchParams
   const { supabase, user, profile: before } = await getSession()
   if (!user) redirect('/login')
 
@@ -35,7 +38,7 @@ export default async function ProfilePage() {
   return (
     <main className="mx-auto max-w-2xl px-4 py-10 sm:px-8">
       <h1 className="font-display text-3xl font-bold">{profile?.display_name || 'Профайл'}</h1>
-      <p className="mt-1 text-mist">{user.email}</p>
+      <p className="mt-1 text-mist">{user.email || (user.phone && `+${user.phone}`)}</p>
 
       <section className={`mt-8 rounded-3xl border p-6 ${active ? 'border-gold/50 bg-gold/[0.07]' : 'border-ridge bg-dusk/50'}`}>
         <h2 className="text-sm text-mist">Захиалга</h2>
@@ -74,6 +77,13 @@ export default async function ProfilePage() {
           <p className="text-mist">Төлбөр хийгдээгүй байна.</p>
         )}
       </section>
+
+      <Accounts
+        identities={user.identities ?? []}
+        email={user.email || null}
+        phone={user.phone || null}
+        initialError={typeof error === 'string' ? authMessage(error) : null}
+      />
 
       <form action="/auth/signout" method="post" className="mt-10">
         <button className="btn btn-ghost">Гарах</button>
