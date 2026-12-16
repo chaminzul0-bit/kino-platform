@@ -1,7 +1,11 @@
 import Link from 'next/link'
 import Poster from '@/components/Poster'
 import { PLANS, formatMNT, type PlanKey } from '@/lib/plans'
+import DailyChart, { byDay } from './DailyChart'
 import { requireAdmin } from './guard'
+
+const DAYS = 30
+const currentTime = () => Date.now()
 
 type Stats = Record<
   'films' | 'published' | 'premium' | 'free' | 'users' | 'subscribers' | 'orders' | 'orders_paid' | 'film_sales' | 'payments' | 'pay_pending' | 'pay_paid' | 'pay_failed' | 'paid_total' | 'paid_month',
@@ -10,7 +14,9 @@ type Stats = Record<
 
 export default async function Dashboard() {
   const { supabase } = await requireAdmin()
-  const [{ data, error }, { data: recent }, { data: latest }] = await Promise.all([
+  const now = currentTime()
+  const since = new Date(now - DAYS * 86_400_000).toISOString()
+  const [{ data, error }, { data: recent }, { data: latest }, { data: income }, { data: placed }, { data: joined }] = await Promise.all([
     supabase.rpc('admin_stats'),
     supabase
       .from('films')
@@ -22,6 +28,9 @@ export default async function Dashboard() {
       .select('id, plan, amount, status, films(title), profiles(display_name)')
       .order('created_at', { ascending: false })
       .limit(5),
+    supabase.from('payments').select('paid_at, amount').eq('status', 'paid').gte('paid_at', since).order('paid_at', { ascending: false }),
+    supabase.from('orders').select('created_at').gte('created_at', since).order('created_at', { ascending: false }),
+    supabase.from('profiles').select('created_at').gte('created_at', since).order('created_at', { ascending: false }),
   ])
   if (error) throw new Error(error.message)
   const s = data as Stats
@@ -41,6 +50,9 @@ export default async function Dashboard() {
     ['Failed', s.pay_failed, 'Амжилтгүй төлбөр', '/admin/payments?status=failed'],
   ]
 
+  const count = (n: number) => String(n)
+  const daily = (rows: { created_at: string }[] | null) => byDay((rows ?? []).map((x) => ({ at: x.created_at, value: 1 })), DAYS, now)
+
   return (
     <main>
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -55,6 +67,13 @@ export default async function Dashboard() {
             <span className="mt-1 block text-xs text-mist">{note}</span>
           </Link>
         ))}
+      </div>
+
+      <h2 className="mb-4 mt-10 font-display text-lg font-bold">Сүүлийн {DAYS} хоног</h2>
+      <div className="grid gap-3 xl:grid-cols-3">
+        <DailyChart title="Орлого" format={formatMNT} data={byDay((income ?? []).map((p) => ({ at: p.paid_at, value: p.amount })), DAYS, now)} />
+        <DailyChart title="Захиалга" format={count} data={daily(placed)} />
+        <DailyChart title="Шинэ хэрэглэгч" format={count} data={daily(joined)} />
       </div>
 
       <div className="mb-4 mt-10 flex items-center justify-between">
