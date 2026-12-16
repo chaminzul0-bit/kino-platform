@@ -71,6 +71,7 @@ export default async function FilmPage({ params }: PageProps<'/film/[slug]'>) {
               {film.original_title && <span className="text-felt/75">{film.original_title}</span>}
               {film.genre && <span className="text-felt/75">{film.genre}</span>}
               {film.release_year && <span className="text-felt/75">{film.release_year}</span>}
+              {film.country && <span className="text-felt/75">{film.country}</span>}
               {film.language && <span className="text-felt/75">{film.language}</span>}
               <span className="text-felt/75">
                 {episodes.length === 1 && episodes[0].duration_seconds
@@ -79,6 +80,13 @@ export default async function FilmPage({ params }: PageProps<'/film/[slug]'>) {
               </span>
             </p>
             {film.description && <p className="mt-4 max-w-prose text-felt/85">{film.description}</p>}
+            {film.description_en && <p lang="en" className="mt-2 max-w-prose text-sm text-mist">{film.description_en}</p>}
+            {(film.director || film.cast_names) && (
+              <p className="mt-3 flex flex-wrap gap-x-6 gap-y-1 text-sm text-felt/75">
+                {film.director && <span>Найруулагч: {film.director}</span>}
+                {film.cast_names && <span>Жүжигчид: {film.cast_names}</span>}
+              </p>
+            )}
             <div className="mt-6 flex flex-wrap items-center gap-3">
               {episodes[0] && (!locked || episodes[0].is_free) && (
                 <Link href={`/watch/${episodes[0].id}`} className="btn btn-primary uppercase tracking-wide">

@@ -5,6 +5,8 @@ import Poster from '@/components/Poster'
 import Row from '@/components/Row'
 import { createClient } from '@/lib/supabase/server'
 
+const ROW_MAX = 18 // мөр бүрт; үлдсэнийг «Бүгдийг харах»-аас
+
 type FilmRow = {
   id: string
   slug: string
@@ -14,6 +16,8 @@ type FilmRow = {
   poster_url: string | null
   backdrop_url: string | null
   genre: string | null
+  release_year: number | null
+  in_prime: boolean
   is_dubbed: boolean
   episodes: { id: string; number: number; is_free: boolean }[]
 }
@@ -24,7 +28,7 @@ export default async function Home() {
   const supabase = await createClient()
   const { data, error } = await supabase
     .from('films')
-    .select('id, slug, title, original_title, description, poster_url, backdrop_url, genre, is_dubbed, episodes(id, number, is_free)')
+    .select('id, slug, title, original_title, description, poster_url, backdrop_url, genre, release_year, in_prime, is_dubbed, episodes(id, number, is_free)')
     .eq('is_published', true)
     .order('created_at', { ascending: false })
   if (error) throw new Error(error.message)
@@ -66,6 +70,7 @@ export default async function Home() {
 
   const featured = films[0]
   const free = films.filter((f) => f.episodes.length > 0 && f.episodes.every((e) => e.is_free))
+  const prime = films.filter((f) => f.in_prime).sort((a, b) => (b.release_year ?? 0) - (a.release_year ?? 0))
   const firstEp = [...featured.episodes].sort((a, b) => a.number - b.number)[0]
   const genres = [...new Set(films.map((f) => f.genre).filter(Boolean))].filter(
     (g) => films.filter((f) => f.genre === g).length >= 2
@@ -119,14 +124,22 @@ export default async function Home() {
         )}
 
         <Row title="Шинэ кинонууд" href="/browse">
-          {films.map((f) => (
+          {films.slice(0, ROW_MAX).map((f) => (
             <FilmCard key={f.id} film={f} />
           ))}
         </Row>
 
+        {prime.length > 0 && (
+          <Row title="PRIME" href="/prime">
+            {prime.slice(0, ROW_MAX).map((f) => (
+              <FilmCard key={f.id} film={f} />
+            ))}
+          </Row>
+        )}
+
         {free.length > 0 && (
           <Row title="Үнэгүй кино" href="/browse?access=free">
-            {free.map((f) => (
+            {free.slice(0, ROW_MAX).map((f) => (
               <FilmCard key={f.id} film={f} />
             ))}
           </Row>
@@ -136,6 +149,7 @@ export default async function Home() {
           <Row key={g} title={g}>
             {films
               .filter((f) => f.genre === g)
+              .slice(0, ROW_MAX)
               .map((f) => (
                 <FilmCard key={f.id} film={f} />
               ))}

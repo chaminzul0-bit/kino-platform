@@ -18,6 +18,11 @@ export type Film = {
   release_year: number | null
   source_url: string | null
   language: string | null
+  in_prime: boolean
+  description_en: string | null
+  country: string | null
+  director: string | null
+  cast_names: string | null
   is_published: boolean
   created_at: string
 }
