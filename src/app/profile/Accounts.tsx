@@ -6,9 +6,11 @@ import type { UserIdentity } from '@supabase/supabase-js'
 import PhoneOtp from '@/components/PhoneOtp'
 import { createClient } from '@/lib/supabase/client'
 import { PROVIDERS, authMessage, type OAuthProvider } from '@/lib/auth'
+import type { AuthMethods } from '@/lib/auth-methods'
 import { startOAuth } from '@/lib/auth-client'
 
 type Props = {
+  methods: AuthMethods
   identities: UserIdentity[]
   email: string | null
   phone: string | null
@@ -16,7 +18,7 @@ type Props = {
 }
 
 /** Нэг хэрэглэгч олон аргаар нэвтрэхэд захиалга нь нэг бүртгэл дээр үлдэнэ. */
-export default function Accounts({ identities, email, phone, initialError }: Props) {
+export default function Accounts({ methods, identities, email, phone, initialError }: Props) {
   const router = useRouter()
   const [busy, setBusy] = useState<string | null>(null)
   const [error, setError] = useState(initialError)
@@ -51,7 +53,7 @@ export default function Accounts({ identities, email, phone, initialError }: Pro
         </p>
       )}
       <ul className="divide-y divide-ridge/60 rounded-2xl border border-ridge/60 text-sm">
-        {(Object.keys(PROVIDERS) as OAuthProvider[]).map((p) => {
+        {(Object.keys(PROVIDERS) as OAuthProvider[]).filter((p) => methods[p] || identities.some((i) => i.provider === p)).map((p) => {
           const identity = identities.find((i) => i.provider === p)
           return (
             <li key={p} className="flex min-h-14 items-center justify-between gap-4 px-4">
@@ -74,7 +76,7 @@ export default function Accounts({ identities, email, phone, initialError }: Pro
             </li>
           )
         })}
-        <li className="px-4">
+        {(phone || methods.phone) && <li className="px-4">
           <div className="flex min-h-14 items-center justify-between gap-4">
             <span>Утас</span>
             {phone ? (
@@ -96,7 +98,7 @@ export default function Accounts({ identities, email, phone, initialError }: Pro
               />
             </div>
           )}
-        </li>
+        </li>}
         {email && (
           <li className="flex min-h-14 items-center justify-between gap-4 px-4">
             <span>Нууц үг</span>

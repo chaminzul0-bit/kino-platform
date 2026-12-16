@@ -3,6 +3,7 @@ import { useState } from 'react'
 import PhoneOtp from '@/components/PhoneOtp'
 import { createClient } from '@/lib/supabase/client'
 import { MIN_PASSWORD, PROVIDERS, authMessage, type OAuthProvider } from '@/lib/auth'
+import type { AuthMethods } from '@/lib/auth-methods'
 import { callbackUrl, rememberNext, startOAuth } from '@/lib/auth-client'
 
 type Mode = 'login' | 'register' | 'forgot' | 'magic'
@@ -14,9 +15,9 @@ const TEXT: Record<Mode, { title: string; submit: string }> = {
   magic: { title: 'Линкээр нэвтрэх', submit: 'Нэвтрэх линк авах' },
 }
 
-type Props = { next: string; initialMode: Mode; initialError: string | null }
+type Props = { next: string; methods: AuthMethods; initialMode: Mode; initialError: string | null }
 
-export default function LoginForm({ next, initialMode, initialError }: Props) {
+export default function LoginForm({ next, methods, initialMode, initialError }: Props) {
   const [mode, setMode] = useState<Mode>(initialMode)
   const [method, setMethod] = useState<'email' | 'phone'>('email')
   const [name, setName] = useState('')
@@ -102,6 +103,7 @@ export default function LoginForm({ next, initialMode, initialError }: Props) {
   }
 
   const main = mode === 'login' || mode === 'register'
+  const oauths = (Object.keys(PROVIDERS) as OAuthProvider[]).filter((p) => methods[p])
 
   return (
     <main className="mx-auto max-w-sm px-4 py-12 sm:py-16">
@@ -119,7 +121,7 @@ export default function LoginForm({ next, initialMode, initialError }: Props) {
             </button>
           </p>
           <div className="mt-6 space-y-3">
-            {(Object.keys(PROVIDERS) as OAuthProvider[]).map((p) => (
+            {oauths.map((p) => (
               <button
                 key={p}
                 onClick={() => oauth(p)}
@@ -133,10 +135,12 @@ export default function LoginForm({ next, initialMode, initialError }: Props) {
               </button>
             ))}
           </div>
-          <div className="my-6 flex items-center gap-3 text-xs text-mist">
-            <span className="h-px flex-1 bg-ridge" /> эсвэл <span className="h-px flex-1 bg-ridge" />
-          </div>
-          <div role="group" aria-label="Нэвтрэх арга" className="mb-5 flex gap-2">
+          {oauths.length > 0 && (
+            <div className="my-6 flex items-center gap-3 text-xs text-mist">
+              <span className="h-px flex-1 bg-ridge" /> эсвэл <span className="h-px flex-1 bg-ridge" />
+            </div>
+          )}
+          {methods.phone && <div role="group" aria-label="Нэвтрэх арга" className="mb-5 flex gap-2">
             {(['email', 'phone'] as const).map((m) => (
               <button
                 key={m}
@@ -153,7 +157,7 @@ export default function LoginForm({ next, initialMode, initialError }: Props) {
                 {m === 'email' ? 'Имэйл' : 'Утас'}
               </button>
             ))}
-          </div>
+          </div>}
         </>
       )}
 

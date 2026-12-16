@@ -1,5 +1,6 @@
 import { redirect } from 'next/navigation'
 import { authMessage, safeNext } from '@/lib/auth'
+import { getAuthMethods } from '@/lib/auth-methods'
 import { getSession } from '@/lib/supabase/server'
 import LoginForm from './LoginForm'
 
@@ -13,6 +14,7 @@ export default async function LoginPage({ searchParams }: PageProps<'/login'>) {
   return (
     <LoginForm
       next={next}
+      methods={await getAuthMethods()}
       initialMode={sp.mode === 'register' ? 'register' : 'login'}
       initialError={typeof sp.error === 'string' ? authMessage(sp.error) : null}
     />

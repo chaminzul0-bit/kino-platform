@@ -2,6 +2,7 @@ import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import Accounts from './Accounts'
 import { authMessage } from '@/lib/auth'
+import { getAuthMethods } from '@/lib/auth-methods'
 import { getSession } from '@/lib/supabase/server'
 import { recheckPending } from '@/lib/payments'
 import { PLANS, formatMNT, type PlanKey } from '@/lib/plans'
@@ -119,6 +120,7 @@ export default async function ProfilePage({ searchParams }: PageProps<'/profile'
       <History title="Төлбөрийн түүх" empty="Төлбөр хийгдээгүй байна." rows={pays} />
 
       <Accounts
+        methods={await getAuthMethods()}
         identities={user.identities ?? []}
         email={user.email || null}
         phone={user.phone || null}
