@@ -14,6 +14,8 @@ export type Film = {
   category_id: string | null
   price: number | null
   is_dubbed: boolean
+  trailer_url: string | null
+  release_year: number | null
   is_published: boolean
   created_at: string
 }

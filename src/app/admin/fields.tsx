@@ -6,6 +6,7 @@ export const FILM_FIELDS = [
   ['title', 'Монгол нэр', 'Синтел', true],
   ['original_title', 'Анхны нэр', 'Sintel', false],
   ['genre', 'Төрөл', 'Уран зөгнөл', false],
+  ['trailer_url', 'Trailer URL (https://)', 'https://www.youtube.com/watch?v=…', false],
   ['poster_url', 'Постерын линк (хоосон бол автоматаар үүснэ)', 'https://…/posters/sintel.webp', false],
   ['backdrop_url', 'Hero-ийн хэвтээ кадр (16:9) линк', 'https://…/posters/sintel-wide.webp', false],
   ['license_type', 'Лиценз', 'CC BY 3.0', false],
@@ -59,6 +60,10 @@ export function FilmFields({ film, categories }: { film?: Partial<Film>; categor
         </select>
       </label>
       <label className="block">
+        <span className="mb-1 block text-sm">Гарсан он</span>
+        <input name="release_year" type="number" min={1888} max={2100} defaultValue={film?.release_year ?? ''} className="field" />
+      </label>
+      <label className="block">
         <span className="mb-1 block text-sm">Киног ганцаар нь худалдах үнэ (₮). Хоосон бол зөвхөн захиалгаар үзнэ.</span>
         <input name="price" type="number" min={1} step={1} defaultValue={film?.price ?? ''} className="field" />
       </label>
@@ -80,7 +85,9 @@ export const dbError = (e: { code?: string; message: string }) =>
     ? 'Ийм нэр, URL нэр эсвэл дугаар аль хэдийн байна.'
     : e.code === '23503'
       ? 'Энэ киног худалдаж авсан эсвэл захиалсан хэрэглэгч байгаа тул устгах боломжгүй. Нийтлэлээс буулгаж болно.'
-      : e.message
+      : /trailer_url/.test(e.message)
+        ? 'Trailer URL https:// гэж эхлэх ёстой.'
+        : e.message
 
 export function filmFromForm(formData: FormData) {
   const get = (k: string) => (formData.get(k) as string | null)?.trim() || null
@@ -97,6 +104,8 @@ export function filmFromForm(formData: FormData) {
     license_proof_url: get('license_proof_url'),
     attribution: get('attribution'),
     category_id: get('category_id'),
+    trailer_url: get('trailer_url'),
+    release_year: Number(get('release_year')) || null,
     price: Number(get('price')) || null,
     is_dubbed: formData.get('is_dubbed') === 'on',
   }

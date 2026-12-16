@@ -69,7 +69,12 @@ export default async function FilmPage({ params }: PageProps<'/film/[slug]'>) {
               )}
               {film.original_title && <span className="text-felt/75">{film.original_title}</span>}
               {film.genre && <span className="text-felt/75">{film.genre}</span>}
-              <span className="text-felt/75">{episodes.length} анги</span>
+              {film.release_year && <span className="text-felt/75">{film.release_year}</span>}
+              <span className="text-felt/75">
+                {episodes.length === 1 && episodes[0].duration_seconds
+                  ? formatDuration(episodes[0].duration_seconds)
+                  : `${episodes.length} анги`}
+              </span>
             </p>
             {film.description && <p className="mt-4 max-w-prose text-felt/85">{film.description}</p>}
             <div className="mt-6 flex flex-wrap items-center gap-3">
@@ -83,6 +88,11 @@ export default async function FilmPage({ params }: PageProps<'/film/[slug]'>) {
                 <Link href="/pricing" className="btn btn-ghost">
                   Захиалгаар үзэх
                 </Link>
+              )}
+              {film.trailer_url && (
+                <a href={film.trailer_url} target="_blank" rel="noopener noreferrer" className="btn btn-ghost">
+                  Трейлер
+                </a>
               )}
               <FavoriteButton filmId={film.id} slug={film.slug} initial={favorite} signedIn={!!user} />
             </div>
