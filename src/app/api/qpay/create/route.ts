@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { supabaseAdmin } from '@/lib/supabase/admin'
 import { filmPrice } from '@/lib/plans'
+import { territoryAllows } from '@/lib/territory'
 import { PLANS, type PlanKey, createInvoice, isGatewayConfigured } from '@/lib/qpay'
 import { failPayment, isUuid } from '@/lib/payments'
 
@@ -22,11 +23,12 @@ export async function POST(req: Request) {
   if (filmId !== undefined) {
     if (!isUuid(filmId)) return fail('Кино буруу', 400)
     const [{ data: film }, { data: owned }] = await Promise.all([
-      supabase.from('films').select('id, title, price, episodes(is_free)').eq('id', filmId).eq('is_published', true).maybeSingle(),
+      supabase.from('films').select('id, title, price, territory, episodes(is_free)').eq('id', filmId).eq('is_published', true).maybeSingle(),
       supabase.from('user_movie_access').select('film_id').eq('user_id', user.id).eq('film_id', filmId).maybeSingle(),
     ])
     if (!film?.episodes.some((e) => !e.is_free)) return fail('Энэ киног худалдаж авах боломжгүй байна.', 404)
     if (owned) return fail('Та энэ киног аль хэдийн худалдаж авсан байна.', 409)
+    if (!territoryAllows(film.territory, req.headers)) return fail('Энэ киног таны байгаа улсад үзүүлэх эрхгүй байна.', 451)
     order = { film_id: film.id, amount: filmPrice(film) }
     label = film.title
   } else if (plan && Object.hasOwn(PLANS, plan)) {

@@ -58,3 +58,33 @@ export async function uploadFile(bucket: Bucket, file: File, onProgress: (percen
   })
   return bucket === 'videos' ? `storage:${path}` : supabase.storage.from(bucket).getPublicUrl(path).data.publicUrl
 }
+
+const CHUNK = 50 * 1024 * 1024 // Cloudflare: 256 KiB-д хуваагддаг, 5 MB-аас их
+
+/** Cloudflare-ийн нэг удаагийн TUS хаяг руу хэсэгчлэн илгээнэ. Тасарвал хаана хүрснийг асууж үргэлжлүүлнэ. */
+export async function uploadTus(url: string, file: File, onProgress: (percent: number) => void) {
+  let offset = 0
+  let retries = 0
+  while (offset < file.size) {
+    try {
+      offset = await new Promise<number>((resolve, reject) => {
+        const xhr = new XMLHttpRequest()
+        xhr.open('PATCH', url)
+        xhr.setRequestHeader('Tus-Resumable', '1.0.0')
+        xhr.setRequestHeader('Upload-Offset', String(offset))
+        xhr.setRequestHeader('Content-Type', 'application/offset+octet-stream')
+        xhr.upload.onprogress = (e) => onProgress(Math.round(((offset + e.loaded) / file.size) * 100))
+        xhr.onerror = () => reject(new Error('холболт тасарлаа'))
+        xhr.onload = () =>
+          xhr.status === 204 ? resolve(Number(xhr.getResponseHeader('Upload-Offset')) || offset + CHUNK) : reject(new Error(`алдаа ${xhr.status}`))
+        xhr.send(file.slice(offset, offset + CHUNK))
+      })
+      retries = 0
+    } catch (e) {
+      if (++retries > 4) throw new Error(`Cloudflare руу байршуулж чадсангүй: ${(e as Error).message}.`)
+      await new Promise((r) => setTimeout(r, retries * 3000))
+      const head = await fetch(url, { method: 'HEAD', headers: { 'Tus-Resumable': '1.0.0' } }).catch(() => null)
+      if (head?.ok) offset = Number(head.headers.get('Upload-Offset')) || 0
+    }
+  }
+}

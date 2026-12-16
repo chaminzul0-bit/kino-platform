@@ -3,6 +3,8 @@ import { notFound } from 'next/navigation'
 import Backdrop from '@/components/Backdrop'
 import BuyFilm from '@/components/BuyFilm'
 import FavoriteButton from '@/components/FavoriteButton'
+import FilmCard from '@/components/FilmCard'
+import LockIcon from '@/components/LockIcon'
 import Poster from '@/components/Poster'
 import { createClient, getSession } from '@/lib/supabase/server'
 import { filmPrice } from '@/lib/plans'
@@ -46,6 +48,13 @@ export default async function FilmPage({ params }: PageProps<'/film/[slug]'>) {
     owned = !!access.data
     favorite = !!fav.data
   }
+  // Ижил төрлийнх эхэнд, дутвал ижил ангиллаас
+  const near = [film.genre && `genre.eq."${film.genre.replace(/["\\]/g, '')}"`, film.category_id && `category_id.eq.${film.category_id}`].filter(Boolean).join(',')
+  const { data: pool } = near
+    ? await supabase.from('films').select('id, slug, title, poster_url, genre, episodes(is_free)').eq('is_published', true).neq('id', film.id).or(near).order('created_at', { ascending: false }).limit(30)
+    : { data: null }
+  const related = (pool ?? []).sort((a, b) => Number(b.genre === film.genre) - Number(a.genre === film.genre)).slice(0, 6)
+
   const subscribed = !!profile?.subscribed_until && new Date(profile.subscribed_until) > new Date()
   const premium = episodes.some((e) => !e.is_free)
   const locked = premium && !owned && !subscribed && profile?.role !== 'admin'
@@ -62,7 +71,13 @@ export default async function FilmPage({ params }: PageProps<'/film/[slug]'>) {
             <h1 className="max-w-3xl font-display text-4xl font-black uppercase leading-[0.95] sm:text-6xl">{film.title}</h1>
             <p className="mt-4 flex flex-wrap gap-x-4 gap-y-1 text-sm">
               {film.is_dubbed && <span className="font-semibold text-gold">Монгол дубляж</span>}
-              {premium && <span className="font-semibold text-gold">{owned ? 'Худалдаж авсан' : 'Premium'}</span>}
+              {premium && (
+                <span className="flex items-center gap-1.5 font-semibold text-gold">
+                  {locked && <LockIcon className="h-3.5 w-3.5" />}
+                  {owned ? 'Худалдаж авсан' : 'Premium'}
+                </span>
+              )}
+              {film.rating && <span className="text-felt/75">★ {film.rating}</span>}
               {film.categories && (
                 <Link href={`/browse?category=${film.categories.slug}`} className="text-felt/75 hover:text-felt">
                   {film.categories.name}
@@ -165,6 +180,17 @@ export default async function FilmPage({ params }: PageProps<'/film/[slug]'>) {
         )}
       </section>
       </div>
+
+      {related.length > 0 && (
+        <section className="mx-auto mt-14 max-w-7xl px-4 sm:px-10">
+          <h2 className="mb-4 font-display text-xl font-bold">Төстэй кино</h2>
+          <div className="grid grid-cols-2 gap-x-3 gap-y-7 sm:grid-cols-4 lg:grid-cols-6">
+            {related.map((f) => (
+              <FilmCard key={f.id} film={f} />
+            ))}
+          </div>
+        </section>
+      )}
     </main>
   )
 }

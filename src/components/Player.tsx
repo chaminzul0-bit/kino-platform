@@ -2,6 +2,7 @@
 import Hls from 'hls.js'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
+import LockIcon from './LockIcon'
 import { useEffect, useRef, useState } from 'react'
 import { filmPrice, formatMNT } from '@/lib/plans'
 import { createClient } from '@/lib/supabase/client'
@@ -12,9 +13,10 @@ type Props = {
   subtitleUrl?: string | null
   film: { slug: string; price: number | null }
   nextId?: string
+  onTested?: () => void // админ: видео 5 секунд үнэхээр тоглосон
 }
 
-export default function Player({ episodeId, startAt = 0, subtitleUrl, film, nextId }: Props) {
+export default function Player({ episodeId, startAt = 0, subtitleUrl, film, nextId, onTested }: Props) {
   const ref = useRef<HTMLVideoElement>(null)
   const router = useRouter()
   const [error, setError] = useState<string | null>(null)
@@ -64,6 +66,15 @@ export default function Player({ episodeId, startAt = 0, subtitleUrl, film, next
     }
   }, [episodeId, startAt])
 
+  const played = useRef({ at: 0, total: 0 })
+  const onTime = (e: React.SyntheticEvent<HTMLVideoElement>) => {
+    const { at, total } = played.current
+    const step = e.currentTarget.currentTime - at
+    const sum = total + (step > 0 && step < 1 ? step : 0) // гүйлгэснийг тооцохгүй
+    played.current = { at: e.currentTarget.currentTime, total: sum }
+    if (total < 5 && sum >= 5) onTested?.()
+  }
+
   // 2. Үзсэн газрыг 10 секунд тутамд хадгалах
   useEffect(() => {
     const supabase = createClient()
@@ -105,6 +116,7 @@ export default function Player({ episodeId, startAt = 0, subtitleUrl, film, next
         onLoadedMetadata={() => setLoading(false)}
         onWaiting={() => setLoading(true)}
         onPlaying={() => setLoading(false)}
+        onTimeUpdate={onTested && onTime}
         onEnded={() => nextId && router.push(`/watch/${nextId}`)}
       >
         {subtitleUrl && <track kind="subtitles" src={subtitleUrl} srcLang="mn" label="Монгол" default />}
@@ -132,6 +144,12 @@ function Gate({ reason, episodeId, film }: { reason: string; episodeId: string; 
       href: `/pricing?film=${film.slug}`,
       cta: 'Төлбөрийн сонголт',
     },
+    territory: {
+      title: 'Таны байгаа улсад үзэх боломжгүй',
+      body: 'Энэ киноны лиценз таны байршилд үзүүлэхийг зөвшөөрөөгүй.',
+      href: '/browse',
+      cta: 'Бусад кино',
+    },
   }
   const c = content[reason] ?? {
     title: 'Видео ачаалж чадсангүй',
@@ -139,6 +157,7 @@ function Gate({ reason, episodeId, film }: { reason: string; episodeId: string; 
   }
   return (
     <div className="flex aspect-video w-full flex-col items-center justify-center gap-3 bg-dusk px-6 text-center">
+      {['login', 'subscribe'].includes(reason) && <LockIcon className="h-8 w-8 text-gold" />}
       <p className="font-display text-lg font-bold sm:text-2xl">{c.title}</p>
       <p className="max-w-md text-sm text-mist">{c.body}</p>
       {c.href && (

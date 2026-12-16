@@ -1,20 +1,30 @@
 import Link from 'next/link'
 import { requireAdmin } from '../guard'
+import { isTmdbConfigured } from '@/lib/tmdb'
+import ImportCenter from './ImportCenter'
 import ImportRunner from './ImportRunner'
 
 const STATUS: Record<string, string> = {
   found: 'Лиценз шалгаагүй', verified: 'Хүлээгдэж буй', uploading: 'Зөөж байна', uploaded: 'Storage-д орсон', published: 'Нийтлэгдсэн', failed: 'Амжилтгүй',
+  draft: 'Ноорог үүссэн', rights_verified: 'Эрх баталгаажсан', rights_revoked: 'Эрхийн баталгаа цуцлагдсан', unpublished: 'Нийтлэлээс буусан', deleted: 'Устгасан',
+  video_uploading: 'Видео байршуулж эхэлсэн', video_processing: 'Видео хөрвүүлж байна', video_ready: 'Видео бэлэн', video_failed: 'Видео амжилтгүй', playback_tested: 'Тоглуулж шалгасан',
 }
 const mb = (n: number | null) => `${((n ?? 0) / 1e6).toFixed(1)} MB`
 const when = (s: string) => new Date(s).toLocaleString('mn-MN', { timeZone: 'Asia/Ulaanbaatar', dateStyle: 'short', timeStyle: 'short' })
 
 export default async function ImportPage() {
   const { supabase } = await requireAdmin()
-  const [{ data, error }, { data: events }, { count: inPrime }, { count: tested }] = await Promise.all([
+  const [{ data, error }, { data: events }, { count: inPrime }, { count: tested }, { data: drafts }] = await Promise.all([
     supabase.from('import_items').select('id, slug, title, source_url, license_type, license_url, status, bytes_done, bytes_total, attempts, error, verified_at, downloaded_at, uploaded_at, film_id, films(is_published)').order('sort'),
-    supabase.from('import_events').select('id, event, detail, created_at, import_items(title)').order('created_at', { ascending: false }).limit(30),
+    supabase.from('import_events').select('id, event, detail, created_at, film_title, import_items(title)').order('created_at', { ascending: false }).limit(30),
     supabase.from('films').select('id', { count: 'exact', head: true }).eq('in_prime', true).eq('is_published', true),
     supabase.from('episodes').select('id, films!inner(in_prime)', { count: 'exact', head: true }).eq('films.in_prime', true).not('playback_tested_at', 'is', null),
+    supabase
+      .from('films')
+      .select('id, title, in_prime, in_premium, rights_verified, episodes(upload_status, playback_tested_at)')
+      .eq('is_published', false)
+      .or('external_source.not.is.null,in_premium.eq.true')
+      .order('created_at', { ascending: false }),
   ])
   if (error) throw new Error(error.message)
 
@@ -39,7 +49,37 @@ export default async function ImportPage() {
 
   return (
     <main>
-      <h1 className="font-display text-2xl font-bold">PRIME импорт</h1>
+      <h1 className="font-display text-2xl font-bold">Импортын төв</h1>
+      <p className="mt-2 text-sm text-mist">Мэдээлэл, түгээх эрх, видео, тоглуулах шалгалт дөрвөө давсан кино л нийтлэгдэнэ.</p>
+      <ImportCenter tmdb={isTmdbConfigured()} />
+
+      <h2 className="mb-3 mt-10 font-display text-lg font-bold">Дуусгаагүй ноорог</h2>
+      <ul className="divide-y divide-ridge/60 rounded-2xl border border-ridge/60 bg-dusk/40">
+        {(drafts ?? []).map((f) => {
+          const steps: [string, boolean][] = [
+            ['Эрх', f.rights_verified],
+            ['Видео', f.episodes.length > 0 && f.episodes.every((e) => e.upload_status === 'ready')],
+            ['Тоглуулсан', f.episodes.length > 0 && f.episodes.every((e) => e.playback_tested_at)],
+          ]
+          return (
+            <li key={f.id}>
+              <Link href={`/admin/films/${f.id}`} className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-sm hover:bg-ridge/40">
+                <span className="font-semibold">
+                  {f.title} <span className="font-normal text-mist">{f.in_premium ? 'PREMIUM' : f.in_prime ? 'PRIME' : ''}</span>
+                </span>
+                <span className="flex gap-3 text-xs">
+                  {steps.map(([label, ok]) => (
+                    <span key={label} className={ok ? 'text-gold' : 'text-mist'}>{ok ? '✓' : '○'} {label}</span>
+                  ))}
+                </span>
+              </Link>
+            </li>
+          )
+        })}
+        {!drafts?.length && <li className="p-6 text-center text-sm text-mist">Ноорог алга. Дээрээс кино хайж эхэлнэ үү.</li>}
+      </ul>
+
+      <h2 className="mt-10 font-display text-lg font-bold">Wikimedia PRIME дараалал</h2>
       <p className="mt-2 text-sm text-mist">Лиценз нь шалгагдсан киног эх сурвалжаас Supabase Storage руу зөөж нийтэлнэ. Нийт {mb(size)}.</p>
       <div className="mt-6 grid grid-cols-2 gap-3 xl:grid-cols-4">
         {cards.map(([label, value]) => (
@@ -84,7 +124,7 @@ export default async function ImportPage() {
         {(events ?? []).map((e) => (
           <li key={e.id} className="flex flex-wrap gap-x-3">
             <span className="text-mist">{when(e.created_at)}</span>
-            <span>{(e.import_items as unknown as { title: string } | null)?.title}</span>
+            <span>{(e.import_items as unknown as { title: string } | null)?.title ?? e.film_title}</span>
             <span className={e.event === 'failed' ? 'text-ember' : 'text-gold'}>{STATUS[e.event] ?? e.event}</span>
             <span className="text-mist">{e.detail}</span>
           </li>

@@ -19,6 +19,17 @@ export type Film = {
   source_url: string | null
   language: string | null
   in_prime: boolean
+  in_premium: boolean
+  external_source: 'tmdb' | 'archive' | 'manual' | null
+  external_movie_id: string | null
+  rating: number | null
+  rights_holder: string | null
+  license_start_date: string | null
+  license_expiry_date: string | null
+  territory: string | null
+  streaming_permission: boolean
+  rights_verified: boolean
+  rights_verified_at: string | null
   description_en: string | null
   country: string | null
   director: string | null
@@ -36,6 +47,9 @@ export type Episode = {
   duration_seconds: number | null
   subtitle_url: string | null
   is_free: boolean
+  upload_status: 'uploading' | 'processing' | 'ready' | 'failed'
+  upload_error: string | null
+  playback_tested_at: string | null
 }
 
 export const formatDuration = (s: number | null) => {

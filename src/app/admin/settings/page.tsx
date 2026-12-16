@@ -1,4 +1,6 @@
 import { FILM_PRICE, PLANS, formatMNT } from '@/lib/plans'
+import { isCloudflareConfigured } from '@/lib/cloudflare'
+import { isTmdbConfigured } from '@/lib/tmdb'
 import { requireAdmin } from '../guard'
 
 /** Нууц утгыг хэзээ ч харуулахгүй, зөвхөн тохируулсан эсэхийг. */
@@ -17,6 +19,8 @@ export default async function SettingsPage() {
     ['Botxon API түлхүүр', Boolean(process.env.BOTXON_GATEWAY_KEY)],
     ['Botxon webhook secret', Boolean(process.env.BOTXON_WEBHOOK_SECRET)],
     ['Supabase service role (видео, төлбөр)', Boolean(process.env.SUPABASE_SERVICE_ROLE_KEY)],
+    ['TMDB (киноны мэдээлэл)', isTmdbConfigured()],
+    ['Cloudflare Stream (том видео)', isCloudflareConfigured()],
   ]
   const login: [string, boolean][] = [
     ['Имэйл', provider('email')],

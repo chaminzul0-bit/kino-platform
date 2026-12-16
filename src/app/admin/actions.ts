@@ -3,6 +3,7 @@ import { redirect } from 'next/navigation'
 import { revalidatePath } from 'next/cache'
 import { createClient } from '@/lib/supabase/server'
 import { confirmPayment } from '@/lib/payments'
+import { deleteVideo, isCloudflareUid } from '@/lib/cloudflare'
 import { requireAdmin } from './guard'
 import { dbError } from './fields'
 
@@ -56,7 +57,7 @@ export async function createMovie(input: MovieInput): Promise<{ id: string; warn
   let warning: string | undefined
   if (publish) {
     const { error: publishError } = await supabase.from('films').update({ is_published: true }).eq('id', data.id)
-    if (publishError) warning = 'Кино ноорогоор хадгалагдлаа. Нийтлэхийн тулд лиценз, линк, кредитийг бөглөнө үү.'
+    if (publishError) warning = `Кино ноорогоор хадгалагдлаа. ${dbError(publishError)}`
   }
   revalidatePath('/', 'layout')
   return { id: data.id, warning }
@@ -76,8 +77,8 @@ export async function setPublished(formData: FormData) {
     .from('films')
     .update({ is_published: formData.get('publish') === '1' })
     .eq('id', formData.get('film_id'))
-  // Лиценз, линк, кредит дутуу бол өгөгдлийн сан (license_required) татгалзана
-  back(formData, error ? 'Нийтлэхийн өмнө лиценз, лицензийн линк, кредит текстийг бөглөнө үү.' : undefined)
+  // Лиценз, эрх, тоглуулах шалгалт дутуу бол өгөгдлийн сан татгалзана
+  back(formData, error ? dbError(error) : undefined)
 }
 
 /** Киноны бүх ангийг Free эсвэл Premium болгоно. */
@@ -132,6 +133,8 @@ export async function deleteEpisode(formData: FormData) {
 async function removeVideos(videos: { video_uid: string }[]) {
   const paths = videos.filter((v) => v.video_uid.startsWith('storage:')).map((v) => v.video_uid.slice('storage:'.length))
   if (paths.length) await (await createClient()).storage.from('videos').remove(paths)
+  for (const v of videos)
+    if (isCloudflareUid(v.video_uid)) await deleteVideo(v.video_uid).catch((e) => console.error('cloudflare delete failed', e.message))
 }
 
 /** Төлөвийг гараар солихгүй: Botxon-оос дахин шалгуулна. */

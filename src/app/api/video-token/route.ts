@@ -1,8 +1,11 @@
 import { NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { supabaseAdmin } from '@/lib/supabase/admin'
+import { isCloudflareConfigured, signedToken } from '@/lib/cloudflare'
+import { territoryAllows } from '@/lib/territory'
 
-const SIGNED_SECONDS = 3 * 60 * 60
+/** Линкийн хугацаа: киноны уртын 2 дахин, 1–6 цагийн хооронд (түр зогсоож үзэхэд хүрэлцэхүйц). */
+const ttl = (duration: number | null | undefined) => Math.min(6 * 3600, Math.max(3600, (duration ?? 5400) * 2))
 
 // Анги үнэгүй юу? → нэвтэрсэн үү? → захиалга хүчинтэй юу? → тэгвэл л линк өгнө.
 export async function GET(req: Request) {
@@ -21,14 +24,19 @@ export async function GET(req: Request) {
     return NextResponse.json({ error: access }, { status })
   }
 
-  // Private bucket: 3 цагийн хугацаатай signed URL. Нийтийн URL гэж байхгүй.
+  // Лиценз зөвшөөрөөгүй улсад үзүүлэхгүй
+  const { data: rights } = await supabase.from('episodes').select('duration_seconds, films(territory)').eq('id', episodeId).maybeSingle()
+  const territory = (rights?.films as unknown as { territory: string | null } | null)?.territory
+  if (!territoryAllows(territory, req.headers)) return NextResponse.json({ error: 'territory' }, { status: 451 })
+
+  // Private bucket: богино хугацаатай signed URL. Нийтийн URL гэж байхгүй.
   if (episode.video_uid.startsWith('storage:')) {
     if (!process.env.SUPABASE_SERVICE_ROLE_KEY) {
       return NextResponse.json({ error: 'video_not_configured' }, { status: 500 })
     }
     const { data } = await supabaseAdmin()
       .storage.from('videos')
-      .createSignedUrl(episode.video_uid.slice('storage:'.length), SIGNED_SECONDS)
+      .createSignedUrl(episode.video_uid.slice('storage:'.length), ttl(rights?.duration_seconds))
     if (!data) return NextResponse.json({ error: 'video' }, { status: 500 })
     return NextResponse.json({ src: data.signedUrl }, { headers: { 'Cache-Control': 'private, no-store' } })
   }
@@ -38,23 +46,17 @@ export async function GET(req: Request) {
     return NextResponse.json({ src: episode.video_uid })
   }
 
-  if (!process.env.CF_ACCOUNT_ID || !process.env.CF_STREAM_TOKEN) {
-    return NextResponse.json({ error: 'video_not_configured' }, { status: 500 })
+  if (!isCloudflareConfigured()) return NextResponse.json({ error: 'video_not_configured' }, { status: 500 })
+
+  // Cloudflare Stream: богино хугацаатай нууц линк
+  try {
+    const token = await signedToken(episode.video_uid, ttl(rights?.duration_seconds))
+    return NextResponse.json(
+      { src: `https://${process.env.CF_STREAM_DOMAIN}/${token}/manifest/video.m3u8` },
+      { headers: { 'Cache-Control': 'private, no-store' } }
+    )
+  } catch (e) {
+    console.error('cloudflare token failed', (e as Error).message)
+    return NextResponse.json({ error: 'video' }, { status: 500 })
   }
-
-  // Cloudflare Stream: 1 цагийн хугацаатай нууц линк
-  const res = await fetch(
-    `https://api.cloudflare.com/client/v4/accounts/${process.env.CF_ACCOUNT_ID}/stream/${episode.video_uid}/token`,
-    {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${process.env.CF_STREAM_TOKEN}` },
-      body: JSON.stringify({ exp: Math.floor(Date.now() / 1000) + 3600 }),
-    }
-  )
-  const json = await res.json()
-  if (!json.success) return NextResponse.json({ error: 'video' }, { status: 500 })
-
-  return NextResponse.json({
-    src: `https://${process.env.CF_STREAM_DOMAIN}/${json.result.token}/manifest/video.m3u8`,
-  })
 }

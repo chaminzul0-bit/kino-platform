@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import LockIcon from './LockIcon'
 import Poster from './Poster'
 
 type Film = {
@@ -26,7 +27,8 @@ export default function FilmCard({
           <Poster title={film.title} src={film.poster_url} />
         </div>
         {premium && (
-          <span className="absolute right-2 top-2 rounded bg-gold px-1.5 py-0.5 text-[10px] font-bold text-night">
+          <span className="absolute right-2 top-2 flex items-center gap-1 rounded bg-gold px-1.5 py-0.5 text-[10px] font-bold text-night">
+            <LockIcon className="h-2.5 w-2.5" />
             PREMIUM
           </span>
         )}

@@ -4,8 +4,14 @@ import { revalidatePath } from 'next/cache'
 import type { Episode, Film } from '@/lib/types'
 import { requireAdmin } from '../../guard'
 import { FilmFields, dbError, filmFromForm } from '../../fields'
+import ConfirmButton from '@/components/ConfirmButton'
+import { isCloudflareConfigured } from '@/lib/cloudflare'
 import UploadField from '../../UploadField'
+import RightsForm from './RightsForm'
+import VideoPanel from './VideoPanel'
 import { deleteEpisode, deleteFilm, setAccess, setPublished } from '../../actions'
+
+export const maxDuration = 300 // Archive → Storage зөөлт энэ хуудасны action-аар явна
 
 async function updateFilm(formData: FormData) {
   'use server'
@@ -49,13 +55,13 @@ async function saveEpisode(formData: FormData) {
   redirect(`/admin/films/${id}?ok=${episodeId ? 'saved' : 'episode'}`)
 }
 
-const OK: Record<string, string> = { saved: 'Өөрчлөлт хадгалагдлаа.', episode: 'Анги нэмэгдлээ.' }
+const OK: Record<string, string> = { saved: 'Өөрчлөлт хадгалагдлаа.', episode: 'Анги нэмэгдлээ.', draft: 'Ноорог үүслээ. Эрхийг баталгаажуулж, видео нэмж, тоглуулж шалгаад «Нийтлэх» дарна.', rights: 'Эрхийн мэдээлэл хадгалагдлаа.' }
 
 export default async function EditFilmPage({ params, searchParams }: PageProps<'/admin/films/[id]'>) {
   const { supabase } = await requireAdmin()
   const { id } = await params
   const sp = await searchParams
-  const { data } = await supabase.from('films').select('*, episodes(id, film_id, number, title, duration_seconds, subtitle_url, is_free)').eq('id', id).single()
+  const { data } = await supabase.from('films').select('*, episodes(id, film_id, number, title, duration_seconds, subtitle_url, is_free, upload_status, upload_error, playback_tested_at)').eq('id', id).single()
   if (!data) notFound()
   const { data: categories } = await supabase.from('categories').select('id, name').order('sort')
   const { data: videos } = await supabase.rpc('admin_episode_videos', { p_film_id: id })
@@ -73,7 +79,8 @@ export default async function EditFilmPage({ params, searchParams }: PageProps<'
         <div>
           <h1 className="font-display text-2xl font-bold">{film.title}</h1>
           <p className="text-sm text-mist">
-            {film.is_published ? 'Нийтлэгдсэн' : 'Нуусан'} · {episodes.length === 0 ? 'Видеогүй' : premium ? 'Premium' : 'Free'} ·{' '}
+            {film.in_premium ? 'PREMIUM сан · ' : film.in_prime ? 'PRIME сан · ' : ''}
+            {film.is_published ? 'Нийтлэгдсэн' : 'Ноорог'} · {episodes.length === 0 ? 'Видеогүй' : premium ? 'Premium' : 'Free'} ·{' '}
             <Link href={`/film/${film.slug}`} className="text-gold hover:underline">
               Сайт дээр харах
             </Link>
@@ -104,6 +111,9 @@ export default async function EditFilmPage({ params, searchParams }: PageProps<'
         <p role="status" className="rounded-xl border border-gold/50 bg-gold/10 p-3 text-sm">{OK[sp.ok]}</p>
       )}
 
+      <RightsForm key={`${film.rights_verified_at}-${film.in_premium}-${film.in_prime}`} film={film} />
+      <VideoPanel film={film} episodes={episodes} cloudflare={isCloudflareConfigured()} />
+
       <section>
         <h2 className="mb-3 font-display text-lg font-bold">Ангиуд</h2>
         <ul className="divide-y divide-ridge/60 rounded-2xl border border-ridge/60">
@@ -119,9 +129,13 @@ export default async function EditFilmPage({ params, searchParams }: PageProps<'
               <form action={deleteEpisode}>
                 <input type="hidden" name="film_id" value={film.id} />
                 <input type="hidden" name="episode_id" value={ep.id} />
-                <button className="px-2 text-mist hover:text-ember" aria-label={`${ep.number}-р ангийг устгах`}>
+                <ConfirmButton
+                  message={`${ep.number}-р анги, түүний видеог бүрмөсөн устгах уу? Буцаах боломжгүй.`}
+                  className="min-h-11 px-2 text-mist hover:text-ember"
+                  aria-label={`${ep.number}-р ангийг устгах`}
+                >
                   Устгах
-                </button>
+                </ConfirmButton>
               </form>
               </div>
               <details className="mt-1">

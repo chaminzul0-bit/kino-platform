@@ -8,7 +8,7 @@ export default function NavLinks({ isAdmin, signedIn }: { isAdmin: boolean; sign
     { href: '/', label: 'Нүүр', active: path === '/' },
     { href: '/browse', label: 'Бүх кино', active: path.startsWith('/browse') || path.startsWith('/film') },
     { href: '/prime', label: 'PRIME', active: path.startsWith('/prime') },
-    { href: '/pricing', label: 'Premium', active: path.startsWith('/pricing') },
+    { href: '/premium', label: 'PREMIUM', active: path.startsWith('/premium') || path.startsWith('/pricing') },
     ...(signedIn ? [{ href: '/library', label: 'Миний сан', active: path.startsWith('/library') }] : []),
     ...(isAdmin ? [{ href: '/admin', label: 'Админ', active: path.startsWith('/admin') }] : []),
   ]

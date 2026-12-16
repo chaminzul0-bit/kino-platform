@@ -9,10 +9,7 @@ export const FILM_FIELDS = [
   ['trailer_url', 'Trailer URL (https://)', 'https://www.youtube.com/watch?v=…', false],
   ['poster_url', 'Постерын линк (хоосон бол автоматаар үүснэ)', 'https://…/posters/sintel.webp', false],
   ['backdrop_url', 'Hero-ийн хэвтээ кадр (16:9) линк', 'https://…/posters/sintel-wide.webp', false],
-  ['license_type', 'Лиценз', 'CC BY 3.0', false],
-  ['license_url', 'Лицензийн хуудасны линк', 'https://creativecommons.org/licenses/by/3.0/', false],
   ['license_proof_url', 'Нотолгооны screenshot-ийн линк', '', false],
-  ['attribution', 'Кредит текст', '© Blender Foundation | durian.blender.org', false],
 ] as const
 
 export type Category = { id: string; name: string }
@@ -87,7 +84,17 @@ export const dbError = (e: { code?: string; message: string }) =>
       ? 'Энэ киног худалдаж авсан эсвэл захиалсан хэрэглэгч байгаа тул устгах боломжгүй. Нийтлэлээс буулгаж болно.'
       : /trailer_url/.test(e.message)
         ? 'Trailer URL https:// гэж эхлэх ёстой.'
-        : e.message
+        : /rights_complete/.test(e.message)
+          ? 'Баталгаажуулахын тулд эрх эзэмшигч, лиценз, https линк, нутаг дэвсгэр, эхлэх огноо, streaming зөвшөөрөл бүгд байх ёстой. NonCommercial лиценз болохгүй.'
+          : /license_dates/.test(e.message)
+            ? 'Лицензийн дуусах огноо эхлэх огнооноос хойш байх ёстой.'
+            : /territory/.test(e.message)
+              ? 'Нутаг дэвсгэрийг WORLDWIDE эсвэл улсын 2 үсэгт кодоор бичнэ (жишээ: MN,KZ).'
+              : /paid_video_private/.test(e.message)
+                ? 'Төлбөртэй ангийн видео нийтийн линк байж болохгүй. Файлаар эсвэл Cloudflare-ээр байршуулна уу.'
+                : /license_required/.test(e.message)
+                  ? 'Нийтлэхийн өмнө лиценз, лицензийн линк, кредит текстийг бөглөнө үү.'
+                  : e.message
 
 export function filmFromForm(formData: FormData) {
   const get = (k: string) => (formData.get(k) as string | null)?.trim() || null
@@ -99,10 +106,7 @@ export function filmFromForm(formData: FormData) {
     genre: get('genre'),
     poster_url: get('poster_url'),
     backdrop_url: get('backdrop_url'),
-    license_type: get('license_type'),
-    license_url: get('license_url'),
     license_proof_url: get('license_proof_url'),
-    attribution: get('attribution'),
     category_id: get('category_id'),
     trailer_url: get('trailer_url'),
     release_year: Number(get('release_year')) || null,

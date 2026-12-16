@@ -11,7 +11,7 @@ export default async function FilmsPage({ searchParams }: PageProps<'/admin/film
 
   let query = supabase
     .from('films')
-    .select('id, slug, title, poster_url, genre, price, release_year, is_published, categories(name), episodes(is_free)')
+    .select('id, slug, title, poster_url, genre, price, release_year, is_published, in_prime, in_premium, categories(name), episodes(is_free)')
     .order('created_at', { ascending: false })
   if (q) query = query.ilike('title', `%${q.replace(/[%_\\]/g, '\\$&')}%`)
   const { data, error } = await query
@@ -45,7 +45,8 @@ export default async function FilmsPage({ searchParams }: PageProps<'/admin/film
                   <Link href={`/admin/films/${f.id}`} className="font-semibold hover:text-gold">{f.title}</Link>
                   <p className="truncate text-xs text-mist">{meta.join(' · ') || '—'}</p>
                   <p className="mt-1 flex flex-wrap gap-2 text-xs">
-                    <span className={f.is_published ? 'text-gold' : 'text-mist'}>{f.is_published ? 'Нийтлэгдсэн' : 'Нуусан'}</span>
+                    <span className={f.is_published ? 'text-gold' : 'text-mist'}>{f.is_published ? 'Нийтлэгдсэн' : 'Ноорог'}</span>
+                    {(f.in_premium || f.in_prime) && <span className="text-felt/75">{f.in_premium ? 'PREMIUM сан' : 'PRIME сан'}</span>}
                     <span className={f.episodes.length ? 'text-felt/75' : 'text-ember'}>
                       {f.episodes.length === 0 ? 'Видеогүй' : premium ? `Premium${f.price ? ` · ${formatMNT(f.price)}` : ''}` : 'Free'}
                     </span>
