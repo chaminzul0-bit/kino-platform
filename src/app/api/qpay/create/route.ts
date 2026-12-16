@@ -5,6 +5,7 @@ import { filmPrice } from '@/lib/plans'
 import { territoryAllows } from '@/lib/territory'
 import { PLANS, type PlanKey, createInvoice, isGatewayConfigured } from '@/lib/qpay'
 import { failPayment, isUuid } from '@/lib/payments'
+import { qrDataUrl } from '@/lib/qr'
 
 const fail = (error: string, status: number) => NextResponse.json({ error }, { status })
 
@@ -81,7 +82,7 @@ export async function POST(req: Request) {
       paymentId: payment.id,
       amount: order.amount,
       label,
-      qrImage: invoice.qrImage,
+      qrImage: await qrDataUrl(invoice),
       shortUrl: invoice.shortUrl,
       urls: invoice.urls ?? [],
     })
