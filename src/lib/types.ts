@@ -16,6 +16,8 @@ export type Film = {
   is_dubbed: boolean
   trailer_url: string | null
   release_year: number | null
+  source_url: string | null
+  language: string | null
   is_published: boolean
   created_at: string
 }

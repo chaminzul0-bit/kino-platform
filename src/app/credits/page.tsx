@@ -8,7 +8,7 @@ export default async function Credits() {
   const supabase = await createClient()
   const { data: films } = await supabase
     .from('films')
-    .select('slug, title, original_title, license_type, license_url, attribution')
+    .select('slug, title, original_title, license_type, license_url, attribution, source_url')
     .eq('is_published', true)
     .order('title')
 
@@ -29,6 +29,11 @@ export default async function Credits() {
             {f.license_url && (
               <a href={f.license_url} className="text-sm text-gold underline underline-offset-2" target="_blank" rel="noreferrer">
                 {f.license_type}
+              </a>
+            )}
+            {f.source_url && (
+              <a href={f.source_url} className="ml-4 text-sm text-gold underline underline-offset-2" target="_blank" rel="noreferrer">
+                Эх сурвалж
               </a>
             )}
           </li>

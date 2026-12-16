@@ -42,7 +42,7 @@ export default async function BrowsePage({ searchParams }: PageProps<'/browse'>)
 
   return (
     <main className="mx-auto max-w-7xl px-4 pt-6 sm:px-10">
-      <h1 className="font-display text-3xl font-black uppercase sm:text-4xl">{category?.name ?? 'Бүх кино'}</h1>
+      <h1 className="font-display text-3xl font-black uppercase sm:text-4xl">{category?.name ?? (current.access === 'free' ? 'Үнэгүй кино' : 'Бүх кино')}</h1>
       <div className="mt-5 space-y-2">
         <Chips label="Ангилал">
           <Chip href={href({ category: '' })} active={!current.category}>

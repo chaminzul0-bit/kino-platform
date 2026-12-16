@@ -71,6 +71,7 @@ export default async function FilmPage({ params }: PageProps<'/film/[slug]'>) {
               {film.original_title && <span className="text-felt/75">{film.original_title}</span>}
               {film.genre && <span className="text-felt/75">{film.genre}</span>}
               {film.release_year && <span className="text-felt/75">{film.release_year}</span>}
+              {film.language && <span className="text-felt/75">{film.language}</span>}
               <span className="text-felt/75">
                 {episodes.length === 1 && episodes[0].duration_seconds
                   ? formatDuration(episodes[0].duration_seconds)
@@ -148,6 +149,11 @@ export default async function FilmPage({ params }: PageProps<'/film/[slug]'>) {
             )}
             .{film.is_dubbed && ' Монгол дуу оруулгыг Үзмэр нэмсэн.'}
           </p>
+        )}
+        {film.source_url && (
+          <a href={film.source_url} className="mt-1 inline-block text-gold underline underline-offset-2" target="_blank" rel="noreferrer">
+            Эх сурвалж
+          </a>
         )}
       </section>
       </div>

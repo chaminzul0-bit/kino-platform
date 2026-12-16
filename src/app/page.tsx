@@ -65,6 +65,7 @@ export default async function Home() {
   }
 
   const featured = films[0]
+  const free = films.filter((f) => f.episodes.length > 0 && f.episodes.every((e) => e.is_free))
   const firstEp = [...featured.episodes].sort((a, b) => a.number - b.number)[0]
   const genres = [...new Set(films.map((f) => f.genre).filter(Boolean))].filter(
     (g) => films.filter((f) => f.genre === g).length >= 2
@@ -102,7 +103,7 @@ export default async function Home() {
             <Link href={`/film/${featured.slug}`} className="btn-round" aria-label={`${featured.title} — дэлгэрэнгүй`}>
               <InfoIcon />
             </Link>
-            {firstEp?.is_free && <span className="ml-1 text-sm font-medium text-gold">Эхний анги үнэгүй</span>}
+            {firstEp?.is_free && <span className="ml-1 text-sm font-medium text-gold">{free.includes(featured) ? 'Үнэгүй' : 'Эхний анги үнэгүй'}</span>}
           </div>
         </div>
       </section>
@@ -122,6 +123,14 @@ export default async function Home() {
             <FilmCard key={f.id} film={f} />
           ))}
         </Row>
+
+        {free.length > 0 && (
+          <Row title="Үнэгүй кино" href="/browse?access=free">
+            {free.map((f) => (
+              <FilmCard key={f.id} film={f} />
+            ))}
+          </Row>
+        )}
 
         {genres.map((g) => (
           <Row key={g} title={g}>
