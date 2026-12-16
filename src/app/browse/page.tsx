@@ -1,14 +1,14 @@
 import Link from 'next/link'
-import { Chip, Chips } from '@/components/Chips'
+import { Chip } from '@/components/Chips'
 import FilmCard from '@/components/FilmCard'
 import { filmPrice } from '@/lib/plans'
 import { createClient } from '@/lib/supabase/server'
+import Filters from './Filters'
 
 export const metadata = { title: 'Бүх кино' }
 
 const PAGE = 24
 const SORTS = { '': 'Шинээр нэмэгдсэн', year_desc: 'Он: шинэ нь эхэнд', year_asc: 'Он: хуучин нь эхэнд', price_asc: 'Үнэ: багаас их', price_desc: 'Үнэ: ихээс бага', name: 'Нэрээр' } as const
-const ACCESS = { free: 'Үнэгүй', premium: 'Premium' } as const
 
 export default async function BrowsePage({ searchParams }: PageProps<'/browse'>) {
   const sp = await searchParams
@@ -26,7 +26,7 @@ export default async function BrowsePage({ searchParams }: PageProps<'/browse'>)
   ])
   if (error) throw new Error(error.message)
   const films = data ?? []
-  const genres = [...new Set(films.map((f) => f.genre).filter(Boolean))] as string[]
+  const genres = [...new Set(films.map((f) => f.genre).filter(Boolean))].sort((a, b) => a!.localeCompare(b!, 'mn')) as string[]
   const used = (categories ?? []).filter((c) => films.some((f) => f.category_id === c.id))
   const category = used.find((c) => c.slug === current.category)
 
@@ -64,40 +64,13 @@ export default async function BrowsePage({ searchParams }: PageProps<'/browse'>)
     <main className="mx-auto max-w-7xl px-4 pt-6 sm:px-10">
       <h1 className="font-display text-3xl font-black uppercase sm:text-4xl">{category?.name ?? (current.access === 'free' ? 'Үнэгүй кино' : 'Бүх кино')}</h1>
       {/* key: шүүлтүүр солигдоход талбарууд шинэ утгаа авна */}
-      <form key={JSON.stringify(current)} action="/browse" role="search" className="mt-5 grid grid-cols-[1fr_auto] gap-2 sm:grid-cols-[1fr_16rem_auto]">
-        {(['category', 'genre', 'access'] as const).map((k) => current[k] && <input key={k} type="hidden" name={k} value={current[k]} />)}
-        <input name="q" type="search" defaultValue={current.q} aria-label="Кино хайх" placeholder="Нэр, төрлөөр хайх" className="field col-span-2 sm:col-span-1" />
-        <select name="sort" defaultValue={current.sort} aria-label="Эрэмбэ" className="field">
-          {Object.entries(SORTS).map(([v, label]) => (
-            <option key={v} value={v}>{label}</option>
-          ))}
-        </select>
-        <button className="btn btn-primary">Хайх</button>
-      </form>
-      <div className="mt-3 space-y-2">
-        <Chips label="Ангилал">
-          <Chip href={href({ category: '' })} active={!current.category}>
-            Бүгд
-          </Chip>
-          {used.map((c) => (
-            <Chip key={c.id} href={href({ category: c.slug })} active={current.category === c.slug}>
-              {c.name}
-            </Chip>
-          ))}
-        </Chips>
-        <Chips label="Төрөл ба үнэ">
-          {(Object.keys(ACCESS) as (keyof typeof ACCESS)[]).map((a) => (
-            <Chip key={a} href={href({ access: current.access === a ? '' : a })} active={current.access === a}>
-              {ACCESS[a]}
-            </Chip>
-          ))}
-          {genres.map((g) => (
-            <Chip key={g} href={href({ genre: current.genre === g ? '' : g })} active={current.genre === g}>
-              {g}
-            </Chip>
-          ))}
-        </Chips>
-      </div>
+      <Filters
+        key={JSON.stringify(current)}
+        current={current}
+        categories={used.map((c) => ({ value: c.slug, label: c.name }))}
+        genres={genres.map((g) => ({ value: g, label: g }))}
+        sorts={Object.entries(SORTS).map(([value, label]) => ({ value, label }))}
+      />
       <p role="status" className="mt-5 text-sm text-mist">
         {found.length} кино{pages > 1 && `, ${page}/${pages} хуудас`}
       </p>

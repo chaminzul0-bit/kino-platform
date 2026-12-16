@@ -2,7 +2,7 @@ import Link from 'next/link'
 
 export function Chips({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <nav aria-label={label} className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 sm:mx-0 sm:flex-wrap sm:px-0">
+    <nav aria-label={label} className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 py-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0">
       {children}
     </nav>
   )
