@@ -1,22 +1,27 @@
 import Link from 'next/link'
 import Poster from '@/components/Poster'
-import { formatMNT } from '@/lib/plans'
+import { PLANS, formatMNT, type PlanKey } from '@/lib/plans'
 import { requireAdmin } from './guard'
 
 type Stats = Record<
-  'films' | 'published' | 'premium' | 'free' | 'users' | 'subscribers' | 'orders' | 'orders_paid' | 'paid_total' | 'paid_month',
+  'films' | 'published' | 'premium' | 'free' | 'users' | 'subscribers' | 'orders' | 'orders_paid' | 'film_sales' | 'payments' | 'pay_pending' | 'pay_paid' | 'pay_failed' | 'paid_total' | 'paid_month',
   number
 >
 
 export default async function Dashboard() {
   const { supabase } = await requireAdmin()
-  const [{ data, error }, { data: recent }] = await Promise.all([
+  const [{ data, error }, { data: recent }, { data: latest }] = await Promise.all([
     supabase.rpc('admin_stats'),
     supabase
       .from('films')
       .select('id, title, poster_url, is_published, created_at, episodes(is_free)')
       .order('created_at', { ascending: false })
       .limit(6),
+    supabase
+      .from('orders')
+      .select('id, plan, amount, status, films(title), profiles(display_name)')
+      .order('created_at', { ascending: false })
+      .limit(5),
   ])
   if (error) throw new Error(error.message)
   const s = data as Stats
@@ -26,8 +31,14 @@ export default async function Dashboard() {
     ['Нийт хэрэглэгч', s.users, `${s.subscribers} идэвхтэй захиалгатай`, '/admin/users'],
     ['Free кино', s.free, 'Бүгдэд нээлттэй', '/admin/films'],
     ['Premium кино', s.premium, 'Төлбөртэй', '/admin/films'],
+    ['Premium хэрэглэгч', s.subscribers, 'Идэвхтэй багцтай', '/admin/users'],
+    ['Нэг кино авалт', s.film_sales, 'Төлөгдсөн', '/admin/orders?status=paid'],
+    ['Нийт орлого', formatMNT(s.paid_total), `Энэ сард ${formatMNT(s.paid_month)}`, '/admin/payments?status=paid'],
     ['Нийт захиалга', s.orders, `${s.orders_paid} төлөгдсөн`, '/admin/orders'],
-    ['Нийт төлбөр', formatMNT(s.paid_total), `Энэ сард ${formatMNT(s.paid_month)}`, '/admin/payments'],
+    ['Нийт төлбөр', s.payments, 'Бүх төлөв', '/admin/payments'],
+    ['Pending', s.pay_pending, 'Хүлээгдэж буй төлбөр', '/admin/payments?status=pending'],
+    ['Paid', s.pay_paid, 'Төлөгдсөн төлбөр', '/admin/payments?status=paid'],
+    ['Failed', s.pay_failed, 'Амжилтгүй төлбөр', '/admin/payments?status=failed'],
   ]
 
   return (
@@ -36,7 +47,7 @@ export default async function Dashboard() {
         <h1 className="font-display text-2xl font-bold">Dashboard</h1>
         <Link href="/admin/films/new" className="btn btn-primary">+ Кино нэмэх</Link>
       </div>
-      <div className="mt-6 grid grid-cols-2 gap-3 xl:grid-cols-3">
+      <div className="mt-6 grid grid-cols-2 gap-3 xl:grid-cols-4">
         {cards.map(([label, value, note, href]) => (
           <Link key={label} href={href} className="rounded-2xl border border-ridge/60 bg-dusk/60 p-4 transition-colors hover:border-felt/40 hover:bg-dusk sm:p-5">
             <span className="block text-sm text-mist">{label}</span>
@@ -45,6 +56,31 @@ export default async function Dashboard() {
           </Link>
         ))}
       </div>
+
+      <div className="mb-4 mt-10 flex items-center justify-between">
+        <h2 className="font-display text-lg font-bold">Сүүлийн захиалгууд</h2>
+        <Link href="/admin/orders" className="flex min-h-11 items-center text-sm text-mist hover:text-felt">Бүгдийг харах</Link>
+      </div>
+      {latest && latest.length > 0 ? (
+        <ul className="divide-y divide-ridge/60 rounded-2xl border border-ridge/60 text-sm">
+          {(latest as unknown as { id: string; plan: string | null; amount: number; status: 'paid' | 'pending' | 'failed'; films: { title: string } | null; profiles: { display_name: string | null } | null }[]).map((o) => (
+            <li key={o.id} className="flex flex-wrap items-center justify-between gap-x-4 px-4 py-3">
+              <span>
+                <span className="font-semibold">{o.films?.title ?? PLANS[o.plan as PlanKey]?.label ?? o.plan}</span>
+                <span className="text-mist"> · {o.profiles?.display_name || '—'}</span>
+              </span>
+              <span>
+                {formatMNT(o.amount)}{' '}
+                <span className={o.status === 'paid' ? 'text-gold' : o.status === 'failed' ? 'text-ember' : 'text-mist'}>
+                  {{ paid: 'Төлөгдсөн', pending: 'Хүлээгдэж буй', failed: 'Амжилтгүй' }[o.status]}
+                </span>
+              </span>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="rounded-2xl border border-dashed border-ridge p-10 text-center text-mist">Захиалга алга.</p>
+      )}
 
       <div className="mb-4 mt-10 flex items-center justify-between">
         <h2 className="font-display text-lg font-bold">Сүүлд нэмэгдсэн кино</h2>

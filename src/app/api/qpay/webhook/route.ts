@@ -26,7 +26,7 @@ export async function POST(req: Request) {
   if (!isUuid(paymentId)) return new NextResponse('unknown order', { status: 404 })
   const { data: payment, error } = await supabaseAdmin()
     .from('payments')
-    .select('amount, qpay_invoice_id')
+    .select('amount, status, qpay_invoice_id')
     .eq('id', paymentId)
     .maybeSingle()
   if (error) return new NextResponse('db error', { status: 503 })
@@ -35,6 +35,9 @@ export async function POST(req: Request) {
     console.error('botxon webhook mismatch', paymentId)
     return new NextResponse('mismatch', { status: 400 })
   }
+
+  // Давхар webhook: эрх аль хэдийн олгогдсон
+  if (payment.status === 'paid') return NextResponse.json({ ok: true })
 
   // Хариуг шууд буцаагаад, GET /invoices/{id}-ээр баталгаажуулж эрх олгохыг дараа нь гүйцээнэ.
   // Энэ алхам алдвал хэрэглэгчийн хуудасны polling болон Профайл/Миний сан дахь шалгалт нөөцөлнө.

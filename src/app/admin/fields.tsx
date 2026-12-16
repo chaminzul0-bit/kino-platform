@@ -64,7 +64,7 @@ export function FilmFields({ film, categories }: { film?: Partial<Film>; categor
         <input name="release_year" type="number" min={1888} max={2100} defaultValue={film?.release_year ?? ''} className="field" />
       </label>
       <label className="block">
-        <span className="mb-1 block text-sm">Киног ганцаар нь худалдах үнэ (₮). Хоосон бол зөвхөн захиалгаар үзнэ.</span>
+        <span className="mb-1 block text-sm">Киног ганцаар нь худалдах үнэ (₮). Хоосон бол 4,999₮.</span>
         <input name="price" type="number" min={1} step={1} defaultValue={film?.price ?? ''} className="field" />
       </label>
       <label className="flex min-h-11 items-center gap-2 text-sm">

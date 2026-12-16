@@ -3,6 +3,7 @@ import Hls from 'hls.js'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useEffect, useRef, useState } from 'react'
+import { filmPrice, formatMNT } from '@/lib/plans'
 import { createClient } from '@/lib/supabase/client'
 
 type Props = {
@@ -125,19 +126,12 @@ function Gate({ reason, episodeId, film }: { reason: string; episodeId: string; 
       href: `/login?next=/watch/${episodeId}`,
       cta: 'Нэвтрэх',
     },
-    subscribe: film.price
-      ? {
-          title: 'Premium анги',
-          body: 'Энэ киног худалдаж аваад эсвэл захиалгатайгаар үзнэ. QPay-ээр төлнө.',
-          href: `/film/${film.slug}`,
-          cta: 'Худалдаж авах',
-        }
-      : {
-          title: 'Энэ анги захиалгатай хэрэглэгчдэд нээлттэй',
-          body: 'Сарын эсвэл жилийн захиалга аваад бүх ангийг үзээрэй. QPay-ээр төлнө.',
-          href: '/pricing',
-          cta: 'Захиалга авах',
-        },
+    subscribe: {
+      title: 'Premium анги',
+      body: `Энэ киног ${formatMNT(filmPrice(film))}-өөр худалдаж аваад, эсвэл Premium багцаар үзнэ.`,
+      href: `/pricing?film=${film.slug}`,
+      cta: 'Төлбөрийн сонголт',
+    },
   }
   const c = content[reason] ?? {
     title: 'Видео ачаалж чадсангүй',

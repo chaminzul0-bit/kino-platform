@@ -36,7 +36,7 @@ export async function confirmPayment(paymentId: string): Promise<PaymentState> {
     .maybeSingle()
   if (readError) throw new Error(readError.message)
   if (!payment || !payment.qpay_invoice_id) return 'not_found'
-  if (payment.status !== 'pending') return payment.status as PaymentState
+  if (payment.status === 'paid') return 'paid'
 
   // Webhook-д шууд итгэхгүй: эцсийн үнэн нь gateway
   const invoice = await getInvoice(payment.qpay_invoice_id)
@@ -45,10 +45,10 @@ export async function confirmPayment(paymentId: string): Promise<PaymentState> {
     await failPayment(paymentId)
     return 'failed'
   }
-  if (invoice.status !== 'paid') return 'pending'
+  if (invoice.status !== 'paid') return payment.status as PaymentState
   if (Number(invoice.amount) !== payment.amount || (invoice.orderRef && invoice.orderRef !== payment.id)) {
     console.error('botxon invoice does not match payment', payment.id)
-    return 'pending'
+    return payment.status as PaymentState
   }
 
   // payment + order + үзэх эрх нэг transaction-д. Давхар дуудлага юу ч өөрчлөхгүй.

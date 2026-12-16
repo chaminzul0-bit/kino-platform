@@ -40,6 +40,7 @@ type Props = { invoice: Invoice; onPaid: () => void; onFailed: () => void }
 export default function PayInvoice({ invoice, onPaid, onFailed }: Props) {
   const [expired, setExpired] = useState(false)
   const [checking, setChecking] = useState(false)
+  const [note, setNote] = useState('')
 
   useEffect(() => {
     let stopped = false
@@ -66,10 +67,12 @@ export default function PayInvoice({ invoice, onPaid, onFailed }: Props) {
 
   const check = async () => {
     setChecking(true)
+    setNote('')
     const status = await fetchStatus(invoice.paymentId)
     setChecking(false)
     if (status === 'paid') onPaid()
     else if (status === 'failed') onFailed()
+    else setNote(status ? 'Төлбөр хараахан ороогүй байна.' : 'Шалгаж чадсангүй. Дахин оролдоно уу.')
   }
 
   return (
@@ -112,6 +115,11 @@ export default function PayInvoice({ invoice, onPaid, onFailed }: Props) {
       <button onClick={check} disabled={checking} className="mt-2 min-h-11 text-sm font-semibold text-gold disabled:opacity-60">
         {checking ? 'Шалгаж байна…' : 'Төлбөр шалгах'}
       </button>
+      {note && (
+        <p role="status" className="text-sm text-mist">
+          {note}
+        </p>
+      )}
     </div>
   )
 }

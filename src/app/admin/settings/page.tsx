@@ -1,4 +1,4 @@
-import { PLANS, formatMNT } from '@/lib/plans'
+import { FILM_PRICE, PLANS, formatMNT } from '@/lib/plans'
 import { requireAdmin } from '../guard'
 
 /** Нууц утгыг хэзээ ч харуулахгүй, зөвхөн тохируулсан эсэхийг. */
@@ -45,6 +45,10 @@ export default async function SettingsPage() {
       <section>
         <h2 className="mb-3 font-display text-lg font-bold">Захиалгын багц</h2>
         <ul className="divide-y divide-ridge/60 rounded-2xl border border-ridge/60 text-sm">
+          <li className="flex justify-between px-4 py-3">
+            <span>Нэг кино</span>
+            <span className="font-semibold">{formatMNT(FILM_PRICE)}</span>
+          </li>
           {Object.values(PLANS).map((p) => (
             <li key={p.label} className="flex justify-between px-4 py-3">
               <span>{p.label} <span className="text-mist">({p.days} хоног)</span></span>

@@ -177,7 +177,7 @@ export default function MovieForm({ categories }: { categories: Category[] }) {
 
           <Choice legend="Үзэх эрх" name="access" value={free} onChange={setFree} yes="Free" no="Premium" />
           {!free && (
-            <Field label="Ганцаар нь худалдах үнэ (₮)" hint="Хоосон бол зөвхөн захиалгатай хэрэглэгч үзнэ.">
+            <Field label="Ганцаар нь худалдах үнэ (₮)" hint="Хоосон бол 4,999₮. Premium багцтай хэрэглэгч үнэгүй үзнэ.">
               <input name="price" type="number" min={1} step={1} className="field" />
             </Field>
           )}

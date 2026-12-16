@@ -5,6 +5,7 @@ import BuyFilm from '@/components/BuyFilm'
 import FavoriteButton from '@/components/FavoriteButton'
 import Poster from '@/components/Poster'
 import { createClient, getSession } from '@/lib/supabase/server'
+import { filmPrice } from '@/lib/plans'
 import { formatDuration, type Episode, type Film } from '@/lib/types'
 
 async function getFilm(slug: string) {
@@ -83,10 +84,10 @@ export default async function FilmPage({ params }: PageProps<'/film/[slug]'>) {
                   {locked ? 'Үнэгүй ангийг үзэх' : 'Үзэх'}
                 </Link>
               )}
-              {locked && film.price && <BuyFilm filmId={film.id} slug={film.slug} price={film.price} />}
+              {locked && <BuyFilm filmId={film.id} slug={film.slug} price={filmPrice(film)} />}
               {locked && (
-                <Link href="/pricing" className="btn btn-ghost">
-                  Захиалгаар үзэх
+                <Link href={`/pricing?film=${film.slug}`} className="btn btn-ghost">
+                  Бүх багц харах
                 </Link>
               )}
               {film.trailer_url && (

@@ -10,6 +10,7 @@ type Row = {
   subscribed_until: string | null
   created_at: string
   paid_total: number
+  films: string[]
 }
 
 const date = (s: string) => new Date(s).toLocaleDateString('mn-MN', { timeZone: 'Asia/Ulaanbaatar' })
@@ -33,10 +34,10 @@ export default async function UsersPage({ searchParams }: PageProps<'/admin/user
       </form>
       {users.length > 0 ? (
         <div className="mt-6 overflow-x-auto rounded-2xl border border-ridge/60">
-          <table className="w-full min-w-[42rem] text-left text-sm">
+          <table className="w-full min-w-[48rem] text-left text-sm">
             <thead className="bg-dusk text-mist">
               <tr>
-                {['Хэрэглэгч', 'Эрх', 'Захиалга дуусах', 'Нийт төлсөн', 'Бүртгүүлсэн'].map((h) => (
+                {['Хэрэглэгч', 'Эрх', 'Premium дуусах', 'Авсан кино', 'Нийт төлсөн', 'Бүртгүүлсэн'].map((h) => (
                   <th key={h} className="px-4 py-3 font-medium">{h}</th>
                 ))}
               </tr>
@@ -50,6 +51,7 @@ export default async function UsersPage({ searchParams }: PageProps<'/admin/user
                   </td>
                   <td className={`px-4 py-3 ${u.role === 'admin' ? 'text-gold' : 'text-mist'}`}>{u.role === 'admin' ? 'Админ' : 'Хэрэглэгч'}</td>
                   <td className="px-4 py-3">{u.subscribed_until && new Date(u.subscribed_until) > now ? date(u.subscribed_until) : '—'}</td>
+                  <td className="max-w-52 px-4 py-3">{u.films.join(', ') || '—'}</td>
                   <td className="px-4 py-3">{formatMNT(u.paid_total)}</td>
                   <td className="px-4 py-3 text-mist">{date(u.created_at)}</td>
                 </tr>
